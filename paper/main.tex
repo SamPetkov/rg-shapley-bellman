@@ -1,0 +1,583 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm,microtype}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,urlcolor=MidnightBlue}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\ReLU}{\operatorname{ReLU}}
+\newcommand{\cont}{\mathrm{co}}
+\newcommand{\stopact}{\mathrm{st}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cK}{\mathcal{K}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\cR}{\mathcal{R}}
+\newcommand{\cJ}{\mathcal{J}}
+\newcommand{\Id}{\operatorname{Id}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\Li}{\operatorname{Li}}
+
+\title[RG and Mean-Field Scaling for Shapley--Bellman Neural Games]{Renormalization Group and Mean-Field Scaling for the ReLU and Softplus Shapley--Bellman Equations}
+
+\author{Samuil Petkov}
+
+\date{December 7, 2026}
+
+\begin{document}
+
+\begin{abstract}
+Gaubert and Vlassopoulos (\texttt{arXiv:2512.20582v1}) recently proved that the forward evaluation of a ReLU or Softplus neural network coincides with the Shapley--Bellman backward recursion of a finite-horizon, two-player, zero-sum, turn-based stopping game on a sign-doubled state space. Here we develop a rigorous renormalization group (RG) and mean-field scaling analysis for these Shapley--Bellman equations. First, passing to player-swap ($\mathbb{Z}_2$) eigencoordinates $(m,s)$, we show that a single evaluation of the lifted game computes both endpoints of the monotone interval bound of \texttt{arXiv:2512.20582v1}, and uncover an exact scaling dichotomy as layer width $N\to\infty$: under $1/N$ mean-field scaling, game discount factors remain $O(1)$, empirical values converge at rate $O_P(N^{-1/2}\sqrt{\log N})$ to a continuum stopping game, and monotone interval bounds stay $O(\epsilon)$-tight; under centered $1/\sqrt{N}$ (diffusive/NTK/spin-glass) scaling, physical values remain $O_P(1)$ while the transverse game sector acquires an anomalous scaling factor $O(\sqrt{N})$ per layer. Second, we prove that binary turn-based stopping games are not closed under stage decimation (even for $1$-neuron mixed-sign or $2$-neuron positive MDP chains), whereas a two-stage ReLU composition is exactly a finite-action $\mathbb{Z}_2$-equivariant concurrent stopping Shapley game with subset actions (a ``Chapman--Bellman'' decimation step; this class is not closed under further composition), with Softplus decimation inducing coupling-rescaled local entropic temperatures $\tau_{\mathrm{eff}}(i,j)=\tau|W^l_{i,j}|$. Third, we prove that entropic Softplus regularization emerges directly from coarse-graining a zero-temperature ($\tau=0$) ReLU game over UV intra-block fluctuations: identically for $\mathrm{Logistic}(0,\tau)$ (Gumbel-difference) bias disorder, and within uniform error $0.0087\,\sigma$ for $\mathcal{N}(0,\sigma^2)$ Gaussian disorder (with a heuristic extension to layerwise Gaussian synaptic disorder at endogenous scale $\sigma_{\mathrm{eff}}$). Finally, we solve the depth-flow RG ($L\to\infty$) in three benchmark classes, deriving closed-form critical MDP trajectories, an exact period-doubling (Néel) phase boundary for alternating Max--Min games, and an exact $\zeta(3)$ beta function governing algebraic self-cooling $\tilde{\tau}_t \propto t^{-1/3}$ at the critical Gaussian ReLU fixed point $\sigma_w=\sqrt{2}$.
+\end{abstract}
+
+\maketitle
+\tableofcontents
+
+\section{Introduction and Setup}
+
+In~\cite{GV2025}, Gaubert and Vlassopoulos established an exact correspondence between feedforward neural networks with ReLU or Softplus activations and finite-horizon zero-sum turn-based stopping games. Numbering network stages from the output ($l=1$) to the input ($l=L$), with $L-1$ affine transitions specified by weight matrices $W^l \in \R^{k_l \times k_{l+1}}$ and bias vectors $b^l \in \R^{k_l}$ ($1 \le l \le L-1$), each neuron $(l,i)$ splits into a maximizer state $(l,i,+)\in S_l^+$, a minimizer state $(l,i,-)\in S_l^-$, and a shared absorbing cemetery state $\bot$ with zero payoff.\footnote{Note a minor indexing discrepancy in~\cite{GV2025}: Eq.~(1) writes $L$ weight matrices $W^1,\dots,W^L$, whereas the worked example in~\cite[\S4.3]{GV2025} sets $L=3$ with two weight matrices $W^1,W^2$ and terminal stage $V^3$. Throughout this note we fix the latter convention: $L$ neuron layers $l=1,\dots,L$ connected by $L-1$ transitions $l=1,\dots,L-1$, with input $x \in \R^{k_L}$ placed at terminal game stage $l=L$.} Setting row $L_1$-scales (``discount factors'', permitted to exceed $1$) and transition probabilities
+\begin{equation}\label{eq:gv-params}
+\gamma^l_i \coloneqq \sum_{j=1}^{k_{l+1}} |W^l_{i,j}|, \qquad
+P^l_{i\epsilon, j\epsilon} \coloneqq \frac{(W^l_{i,j})^+}{\gamma^l_i}, \qquad
+P^l_{i\epsilon, j(-\epsilon)} \coloneqq \frac{(W^l_{i,j})^-}{\gamma^l_i} \qquad (\epsilon \in \{+,-\}),
+\end{equation}
+whenever $\gamma^l_i > 0$ (and routing continuation directly to $\bot$ when $\gamma^l_i = 0$), the single-stage Shapley--Bellman operator~\cite{Shapley1953} $\cT^l_\tau : \R^{2k_{l+1}} \to \R^{2k_l}$ at entropic temperature $\tau \ge 0$ acts on $V = (V_+, V_-) \in \R^{k_{l+1}} \times \R^{k_{l+1}}$ via
+\begin{align}
+(\cT^l_\tau V)_{i+} &= \phi_\tau\!\Bigl(b^l_i + (W^l)^+ V_+ + (W^l)^- V_-\Bigr)_i, \label{eq:sb-plus}\\
+(\cT^l_\tau V)_{i-} &= -\phi_\tau\!\Bigl(b^l_i - (W^l)^+ V_- - (W^l)^- V_+\Bigr)_i, \label{eq:sb-minus}
+\end{align}
+where $(W^l)^\pm_{i,j} = \max(\pm W^l_{i,j}, 0) = \gamma^l_i P^l_{i+,j\pm}$ and
+\begin{equation}\label{eq:softplus-def}
+\phi_\tau(z) \coloneqq
+\begin{cases}
+\max(0, z), & \tau = 0,\\[2pt]
+\tau \log\bigl(1 + e^{z/\tau}\bigr), & \tau > 0.
+\end{cases}
+\end{equation}
+Notice that for $\tau = 0$, $-\phi_0(-Q^l_{i-}) = -\max(0, -Q^l_{i-}) = \min(0, Q^l_{i-})$ with $Q^l_{i-} = -b^l_i + (W^l)^+ V_- + (W^l)^- V_+$, matching~\cite[Eqs.~(34)--(35)]{GV2025}. Imposing the antisymmetric terminal payoff $V^L_{i\pm}(x) = \pm x_i$, backward dynamic programming $V^l = \cT^l_\tau(V^{l+1})$ satisfies $V^l_{i\pm}(x) = \pm y^l_{i,\tau}(x)$, where $y^l_\tau(x)$ is the layer-$l$ activation of the neural network (\cite[Theorems~1 and~2]{GV2025}).
+
+A natural question raised by this correspondence is whether renormalization group (RG) methods---coarse-graining stages across depth (analogous to Chapman--Kolmogorov decimation in Markov chains), coarse-graining neurons across width via mean-field scaling~\cite{MMN2018}, or tracking effective couplings across depth~\cite{Poole2016,RYH2022}---extend to the nonlinear minimax Shapley--Bellman recursion~\eqref{eq:sb-plus}--\eqref{eq:sb-minus}. Because $\cT^l_\tau$ combines non-commuting $\max/\min$ stopping decisions with signed couplings, naive analogies with linear Feynman--Kac path integrals fail in instructive ways, while mean-field structure restores exact tractability.
+
+\subsection*{Summary of main results}
+\begin{enumerate}
+\item \textbf{$\mathbb{Z}_2$ decomposition and width-scaling dichotomy (\S\ref{sec:z2-mf}).} Introducing antisymmetric/symmetric coordinates $(m,s)$, Proposition~\ref{prop:z2-decomp} reduces $\cT^l_\tau$ on all of $\R^{2k_{l+1}}$ to a coupled midpoint--radius map, proving that a single run of the lifted game computes both upper and lower interval bounds of~\cite[Proposition~6]{GV2025}. Theorem~\ref{thm:mf-limit} proves quantitative $O_P(N^{-1/2}\sqrt{\log N})$ convergence under $1/N$ mean-field scaling to a continuum stopping game with $O(1)$ discounts, whereas Theorem~\ref{thm:z2-anomaly} proves that centered $1/\sqrt{N}$ scaling triggers an $O(\sqrt{N})$-per-layer transverse blowup in $\gamma^l_i$ and in box bounds despite $O_P(1)$ physical activations.
+\item \textbf{Stage-decimation RG: ``Chapman--Bellman'' closure (\S\ref{sec:decimation}).} Proposition~\ref{prop:nonclosure} gives minimal counterexamples showing that binary turn-based stopping games do not close under two-step decimation $\cT^l_0 \circ \cT^{l+1}_0$, even for positive MDPs. Theorem~\ref{thm:concurrent-closure} shows that a two-stage ReLU composition is exactly a finite-action $\mathbb{Z}_2$-equivariant monotone concurrent stopping game with subset actions $2^{J^+_i} \times 2^{J^-_i}$, and that this class is not closed under further composition (three ReLU stages already leave it). For $\tau>0$, Theorem~\ref{thm:softplus-decimation} derives the exact two-stage variational functional, exhibiting coupling-rescaled local entropies $\tau|W^l_{i,j}|h_2(\cdot)$ (equivalently, signed powers $W^l_{i,j}$ of the stage-$(l+1)$ partition functions).
+\item \textbf{Feature-space RG and emergent Softplus regularization (\S\ref{sec:emergent}).} Theorem~\ref{thm:low-rank} establishes exact finite-dimensional order-parameter projection for rank-$R$ mean-field kernels and explicit $L^\infty(L^1)$ tail bounds for spectral UV truncation. Theorem~\ref{thm:emergent-softplus} shows that coarse-graining a strictly zero-temperature ($\tau=0$) ReLU game over intra-block $\mathrm{Logistic}(0,\tau)$ bias disorder yields the exact Softplus game at temperature $\tau$, and proves that $\mathcal{N}(0,\sigma^2)$ Gaussian smoothing stays uniformly within $0.0087\,\sigma$ of Softplus; Remark~\ref{rem:gaussian-synaptic} sketches the resulting coupled mean--variance flow under layerwise Gaussian synaptic UV disorder at endogenous scale $\sigma_{\mathrm{eff},l}$. Theorem~\ref{thm:block-envelopes} constructs rigorous reduced $2M_l$-state monotone game envelopes and proves downward renormalization of effective discounts under sign-oscillating kernels.
+\item \textbf{Depth-flow RG ($L\to\infty$) and exact critical exponents (\S\ref{sec:depth-rg}).} Proposition~\ref{prop:scale-temp} records the exact scale--temperature duality $\phi_\tau(\gamma z)=\gamma\phi_{\tau/\gamma}(z)$. Theorem~\ref{thm:homog-rg} solves the homogeneous critical MDP for all biases and determines the exact supercritical flip-bifurcation curve $\mu_{b,c}(\gamma,\tau)$ into an even/odd-horizon N\'eel $2$-cycle for frustrated ($\mu_w<0$) games. Theorem~\ref{thm:zeta3-rg} proves an exact $\zeta(3)$ integral formula and non-asymptotic two-sided bounds for the Softplus variance map at the Gaussian ReLU critical point $\sigma_w=\sqrt{2}$, establishing $q_t \asymp \tau^2 t^{2/3}$ and $\tilde{\tau}_t = \tau/\sqrt{q_t} \propto t^{-1/3}$.
+\end{enumerate}
+
+\section{\texorpdfstring{$\mathbb{Z}_2$}{Z2} Sector Decomposition and Mean-Field Width Scaling}\label{sec:z2-mf}
+
+\subsection{Exact midpoint--radius coordinates on the doubled state space}
+
+Let $J_k : \R^{2k} \to \R^{2k}$ denote the player-swap involution $J_k(V_+, V_-) = (V_-, V_+)$. Its $-1$ and $+1$ eigenspaces are the \emph{antisymmetric (physical) sector} $\cA_k = \{(m, -m) : m \in \R^k\}$ and the \emph{symmetric (transverse/interval-radius) sector} $\cS_k = \{(s, s) : s \in \R^k\}$. Define linear coordinates $(m, s) \in \R^k \times \R^k$ by
+\begin{equation}\label{eq:ms-coords}
+m_j \coloneqq \frac{V_{j+} - V_{j-}}{2}, \qquad s_j \coloneqq \frac{V_{j+} + V_{j-}}{2}
+\qquad \Longleftrightarrow \qquad
+V_{j+} = m_j + s_j, \quad V_{j-} = -m_j + s_j.
+\end{equation}
+
+\begin{proposition}[$\mathbb{Z}_2$ sector decomposition and single-run interval duality]\label{prop:z2-decomp}
+For every $\tau \ge 0$, weight matrix $W^l \in \R^{k_l \times k_{l+1}}$, bias $b^l \in \R^{k_l}$, and $V \in \R^{2k_{l+1}}$ with coordinates $(m^{l+1}, s^{l+1})$ as in~\eqref{eq:ms-coords}, let $u^l \coloneqq W^l m^{l+1} + b^l$ and $\delta^l \coloneqq |W^l| s^{l+1}$, where $|W^l|_{i,j} = |W^l_{i,j}|$. Then $(m^l, s^l)$ corresponding to $\cT^l_\tau(V)$ satisfies
+\begin{equation}\label{eq:ms-map}
+m^l_i = \frac{\phi_\tau(u^l_i + \delta^l_i) + \phi_\tau(u^l_i - \delta^l_i)}{2}, \qquad
+s^l_i = \frac{\phi_\tau(u^l_i + \delta^l_i) - \phi_\tau(u^l_i - \delta^l_i)}{2}.
+\end{equation}
+Consequently:
+\begin{enumerate}
+\item[(i)] The physical subspace $\cA = \{s=0\}$ and the nonnegative radius cone $\{s \ge 0\}$ are positively invariant under $\cT^l_\tau$, with $m^l = \phi_\tau(W^l m^{l+1} + b^l)$ on $\{s=0\}$.
+\item[(ii)] For $\tau > 0$ (and on $\R^{2k_{l+1}} \setminus \{(m, s) \in \R^{2k_{l+1}} : (W^l m + b^l)_i = 0 \text{ for some } i\}$ at $\tau = 0$), the Fr\'echet derivative of $\cT^l_\tau : \R^{2k_{l+1}} \to \R^{2k_l}$ at any physical point $(m^{l+1}, 0)$ is block-diagonal in $(m,s)$:
+\begin{equation}\label{eq:jacobians}
+\left.\frac{\partial m^l}{\partial m^{l+1}}\right|_{s=0} = \diag\bigl(\pi^{l,*}_\tau\bigr)\, W^l, \qquad
+\left.\frac{\partial m^l}{\partial s^{l+1}}\right|_{s=0} = 0, \qquad
+\left.\frac{\partial s^l}{\partial s^{l+1}}\right|_{s=0} = \diag\bigl(\pi^{l,*}_\tau\bigr)\, |W^l|,
+\end{equation}
+where $\pi^{l,*}_\tau(i+) = \phi'_\tau(u^l_i)$ is Player Max's optimal continuation probability at $(l,i,+)$.
+\item[(iii)] Given an input box $[\underline{x}, \overline{x}] \subset \R^{k_L}$ ($\underline{x} \le \overline{x}$), let $\bar{V}^l(x, x')$ denote the lifted game value of~\cite[\S5.2]{GV2025} with terminal payoff $(x, x')$. Then for all $1 \le l \le L$ and $\tau \ge 0$,
+\begin{equation}\label{eq:single-run-bounds}
+\bar{V}^l_{i+}(\underline{x}, -\overline{x}) = -\bar{V}^l_{i-}(\overline{x}, -\underline{x}) = m^l_i - s^l_i, \qquad
+\bar{V}^l_{i+}(\overline{x}, -\underline{x}) = m^l_i + s^l_i,
+\end{equation}
+where $(m^l, s^l)$ solves~\eqref{eq:ms-map} from $m^L = \frac{1}{2}(\overline{x} + \underline{x})$ and $s^L = \frac{1}{2}(\overline{x} - \underline{x}) \ge 0$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Substituting $V_{j\pm} = \pm m^{l+1}_j + s^{l+1}_j$ into~\eqref{eq:sb-plus}--\eqref{eq:sb-minus} and using $(W^l)^+ - (W^l)^- = W^l$ and $(W^l)^+ + (W^l)^- = |W^l|$ gives $(W^l)^+ V_+ + (W^l)^- V_- = W^l m^{l+1} + |W^l| s^{l+1}$ and $(W^l)^+ V_- + (W^l)^- V_+ = -W^l m^{l+1} + |W^l| s^{l+1}$. Thus $(\cT^l_\tau V)_{i+} = \phi_\tau(u^l_i + \delta^l_i)$ and $(\cT^l_\tau V)_{i-} = -\phi_\tau(u^l_i - \delta^l_i)$, yielding~\eqref{eq:ms-map}. Monotonicity of $\phi_\tau$ implies $s^l \ge 0$ whenever $\delta^l \ge 0$, proving~(i), and differentiating~\eqref{eq:ms-map} at $\delta^l = 0$ gives~\eqref{eq:jacobians}, proving~(ii). For~(iii), terminal payoffs $(\overline{x}, -\underline{x})$ and $(\underline{x}, -\overline{x})$ have $(m,s)$-coordinates $(m^L, +s^L)$ and $(m^L, -s^L)$, respectively. By~\eqref{eq:ms-map}, $m^l$ is even in $\delta^l$ while $s^l$ is odd in $\delta^l$; induction from $l=L$ to $1$ shows that $(\underline{x}, -\overline{x})$ propagates to $(m^l, -s^l)$, so $\bar{V}^l_{i+}(\underline{x}, -\overline{x}) = m^l_i - s^l_i = -\bar{V}^l_{i-}(\overline{x}, -\underline{x})$.
+\end{proof}
+
+\noindent Equation~\eqref{eq:ms-map} is the midpoint--radius form of interval (box) propagation; \cite[Remark~7]{GV2025} identifies the lifted Shapley operator with the box domain of abstract interpretation~\cite{Min2017}. \cite[Proposition~6]{GV2025} obtains the two endpoints from the two evaluations $\bar{V}^l(\underline{x}, -\overline{x})$ and $\bar{V}^l(\overline{x}, -\underline{x})$; part~(iii) of Proposition~\ref{prop:z2-decomp} shows that, by the player-swap symmetry, one evaluation suffices.
+
+\subsection{Continuum mean-field limit (\texorpdfstring{$W \sim 1/N$}{W ~ 1/N}) vs.\ spin-glass/NTK anomaly (\texorpdfstring{$W \sim 1/\sqrt{N}$}{W ~ 1/sqrt(N)})}
+
+Proposition~\ref{prop:z2-decomp}(ii) shows that longitudinal perturbations along $\cA$ are governed by the signed operator $W^l$, whereas transverse perturbations along $\cS$ (and the game discounts $\gamma^l_i = (|W^l|\mathbf{1})_i$) are governed by the nonnegative operator $|W^l|$. This immediately separates $1/N$ mean-field scaling from $1/\sqrt{N}$ diffusive scaling.
+
+Let $(\Omega_l, \mathcal{F}_l, \mu_l)_{l=1}^L$ be probability spaces, and suppose measurable kernels $K^l : \Omega_l \times \Omega_{l+1} \to \R$, bias functions $b^l : \Omega_l \to \R$, and terminal functions $\phi_{L,\pm} : \Omega_L \to \R$ satisfy $\|K^l\|_\infty \le M_K$, $\|b^l\|_\infty \le M_b$, and $\|\phi_{L,\pm}\|_\infty \le M_L$. The \emph{continuum mean-field Shapley--Bellman recursion} defines bounded measurable functions $V^{l,\mathrm{MF}}_\pm : \Omega_l \to \R$ backward from $V^{L,\mathrm{MF}}_\pm = \phi_{L,\pm}$ via
+\begin{equation}\label{eq:mf-sb}
+\begin{aligned}
+V^{l,\mathrm{MF}}_+(\theta) &= \phi_\tau\!\left(b^l(\theta) + \int_{\Omega_{l+1}} \bigl[K^l(\theta,\theta')^+ V^{l,\mathrm{MF},*}_{l+1,+}(\theta') + K^l(\theta,\theta')^- V^{l,\mathrm{MF},*}_{l+1,-}(\theta')\bigr]\,\mu_{l+1}(d\theta')\right),\\
+V^{l,\mathrm{MF}}_-(\theta) &= -\phi_\tau\!\left(b^l(\theta) - \int_{\Omega_{l+1}} \bigl[K^l(\theta,\theta')^+ V^{l,\mathrm{MF},*}_{l+1,-}(\theta') + K^l(\theta,\theta')^- V^{l,\mathrm{MF},*}_{l+1,+}(\theta')\bigr]\,\mu_{l+1}(d\theta')\right),
+\end{aligned}
+\end{equation}
+where $V^{l,\mathrm{MF},*}_{l+1,\pm} \equiv V^{l+1,\mathrm{MF}}_\pm$. Whenever $\gamma^l(\theta) \coloneqq \int_{\Omega_{l+1}} |K^l(\theta,\theta')|\,\mu_{l+1}(d\theta') > 0$,~\eqref{eq:mf-sb} is the exact Shapley--Bellman equation of a continuum turn-based stopping game on $\bigsqcup_{l=1}^L (\Omega_l \times \{\pm\}) \cup \{\bot\}$ with discount $\gamma^l(\theta) \le M_K$ and Markov kernel $P^l_{\epsilon,\pm\epsilon}(\theta, d\theta') = \gamma^l(\theta)^{-1} K^l(\theta,\theta')^\pm \mu_{l+1}(d\theta')$.
+
+\begin{theorem}[Non-asymptotic mean-field convergence]\label{thm:mf-limit}
+Draw $\theta^l_i \stackrel{\mathrm{i.i.d.}}{\sim} \mu_l$ ($1 \le i \le N_l$, $1 \le l \le L$) independently across layers, and define the finite-$N$ game by $W^l_{i,j} = N_{l+1}^{-1} K^l(\theta^l_i, \theta^{l+1}_j)$, $b^{l,(N)}_i = b^l(\theta^l_i)$, and $V^{L,(N)}_{i\pm} = \phi_{L,\pm}(\theta^L_i)$. Set $B_l \coloneqq \max_{\epsilon\in\{\pm\}} \|V^{l,\mathrm{MF}}_\epsilon\|_\infty$. Then for every $\tau \ge 0$ and $\delta \in (0,1)$, with probability at least $1 - \delta$, simultaneously for all $1 \le l \le L$:
+\begin{equation}\label{eq:mf-rate}
+\max_{1 \le i \le N_l,\, \epsilon \in \{\pm\}} \bigl|V^{l,(N)}_{i\epsilon} - V^{l,\mathrm{MF}}_\epsilon(\theta^l_i)\bigr|
+\le \sum_{r=l}^{L-1} M_K^{\,r-l+1} B_{r+1} \sqrt{\frac{2\log\bigl(4(L-1)N_r/\delta\bigr)}{N_{r+1}}}.
+\end{equation}
+In particular, if $N_1 = \dots = N_L = N$, the uniform error across all layers, states, and lifted interval bounds is $O_P\bigl(N^{-1/2}\sqrt{\log N}\bigr)$, and $\max_i |\gamma^{l,(N)}_i - \gamma^l(\theta^l_i)| = O_P\bigl(N^{-1/2}\sqrt{\log N}\bigr)$.
+\end{theorem}
+
+\begin{proof}
+Let $\Delta_l \coloneqq \max_{i,\epsilon} |V^{l,(N)}_{i\epsilon} - V^{l,\mathrm{MF}}_\epsilon(\theta^l_i)|$, so $\Delta_L = 0$. Fix $l \in \{1,\dots,L-1\}$. Since $\phi_\tau$ is $1$-Lipschitz for every $\tau \ge 0$, subtracting~\eqref{eq:mf-sb} at $\theta = \theta^l_i$ from~\eqref{eq:sb-plus}--\eqref{eq:sb-minus} and applying the triangle inequality gives
+\[
+\Delta_l \le E_l + \Bigl(\max_{1 \le i \le N_l} \gamma^{l,(N)}_i\Bigr) \Delta_{l+1} \le E_l + M_K \Delta_{l+1},
+\]
+where $E_l \coloneqq \max_{1 \le i \le N_l,\, \epsilon \in \{\pm\}} \bigl|\frac{1}{N_{l+1}}\sum_{j=1}^{N_{l+1}} Z^{l,\epsilon}_{i,j} - \E[Z^{l,\epsilon}_{i,j} \mid \theta^l_i]\bigr|$ with
+\[
+Z^{l,+}_{i,j} = K^l(\theta^l_i, \theta^{l+1}_j)^+ V^{l+1,\mathrm{MF}}_+(\theta^{l+1}_j) + K^l(\theta^l_i, \theta^{l+1}_j)^- V^{l+1,\mathrm{MF}}_-(\theta^{l+1}_j),
+\]
+and analogously for $Z^{l,-}_{i,j}$. Because $V^{l+1,\mathrm{MF}}_\pm$ is deterministic and $(\theta^{l+1}_j)_{j=1}^{N_{l+1}}$ are i.i.d.\ and independent of $(\theta^l_i)_{i=1}^{N_l}$, conditional on $(\theta^l_i)_{i=1}^{N_l}$ the summands $(Z^{l,\epsilon}_{i,j})_{j=1}^{N_{l+1}}$ are independent and satisfy $|Z^{l,\epsilon}_{i,j}| \le (K^{l,+} + K^{l,-}) B_{l+1} \le M_K B_{l+1}$ (range $2M_K B_{l+1}$). Applying Hoeffding's inequality to each $(i,\epsilon)$ and a union bound over the $2N_l$ pairs at stage $l$ with failure budget $\delta_l = \delta/(L-1)$ yields $E_l \le M_K B_{l+1}\sqrt{2\log(4N_l/\delta_l)/N_{l+1}}$ with probability at least $1-\delta_l$. Unrolling $\Delta_l \le E_l + M_K \Delta_{l+1}$ from $l=L-1$ down to $1$ and taking a union bound over $l$ gives~\eqref{eq:mf-rate}. The same Hoeffding argument applied to $|K^l(\theta^l_i, \theta^{l+1}_j)| \in [0, M_K]$ yields concentration of $\gamma^{l,(N)}_i$.
+\end{proof}
+
+\begin{theorem}[$\mathbb{Z}_2$ sector anomaly under $1/\sqrt{N}$ centered scaling]\label{thm:z2-anomaly}
+Consider an $N$-wide hidden-to-hidden cascade ($N_1 = \dots = N_L = N$, $L \ge 2$) at $\tau = 0$ with $b^l = 0$ and i.i.d.\ weights $W^l_{i,j} = \frac{\sigma_w}{\sqrt{N}} z^l_{i,j}$ ($\sigma_w > 0$), where $z^l_{i,j}$ are i.i.d.\ with $\E[z^l_{i,j}] = 0$, $\E[(z^l_{i,j})^2] = 1$, $\mu_1 \coloneqq \E|z^l_{i,j}| > 0$, and $\|z^l_{i,j}\|_{\psi_2} \le K_0 < \infty$. Fix deterministic inputs $x = x^{(N)} \in \R^N$ with $\|x\|_2/\sqrt{N} \le C_x$ and box radius $\epsilon > 0$ ($[\underline{x},\overline{x}] = [x - \epsilon\mathbf{1}, x + \epsilon\mathbf{1}]$). Then as $N \to \infty$:
+\begin{enumerate}
+\item[(i)] \emph{(Physical sector $O(1)$ vs.\ discount divergence $O(\sqrt{N})$):} Suppose in addition that either the weight law is symmetric ($z^l_{i,j} \stackrel{d}{=} -z^l_{i,j}$) or the inputs are delocalized ($\|x\|_\infty / \|x\|_2 \to 0$ whenever $q_L \coloneqq \lim_{N\to\infty} N^{-1}\|x\|_2^2 > 0$). Then for every $1 \le l \le L-1$, $N^{-1}\|y^l\|_2^2 \xrightarrow{\Prob} (\sigma_w^2/2)^{L-l} q_L$ (whenever the input limit $q_L$ exists), while the game discount factors diverge uniformly (without requiring symmetry or delocalization):
+\begin{equation}\label{eq:gamma-sqrtN}
+\max_{1 \le l \le L-1,\, 1 \le i \le N} \Bigl|\frac{\gamma^l_i}{\sqrt{N}} - \sigma_w \mu_1\Bigr| = O_P\!\left(\sqrt{\frac{\log N}{N}}\right).
+\end{equation}
+\item[(ii)] \emph{(Explosive interval radius):} For any $\eta \in (0,1)$, with probability tending to $1$ as $N \to \infty$, the monotone interval half-width $s^1_i = \frac{1}{2}[\bar{V}^1_{i+}(\overline{x},-\underline{x}) - \bar{V}^1_{i+}(\underline{x},-\overline{x})]$ satisfies
+\begin{equation}\label{eq:box-blowup}
+\min_{1 \le i \le N} s^1_i \ge \epsilon \Bigl(\frac{1-\eta}{2}\,\sigma_w \mu_1 \sqrt{N}\Bigr)^{L-1}.
+\end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Sub-Gaussian concentration of $\gamma^l_i/\sqrt{N} = \frac{\sigma_w}{N}\sum_{j=1}^N |z^l_{i,j}|$ with a union bound over $(L-1)N$ rows proves~\eqref{eq:gamma-sqrtN}. For the physical norm limit in~(i), set $y^L = x$, $q_l^{(N)} \coloneqq N^{-1}\|y^l\|_2^2$, and $h^l = W^l y^{l+1}$ so $y^l_i = \max(0, h^l_i)$. If $q_L = 0$, then $\E[q_l^{(N)} \mid y^{l+1}] \le \E[N^{-1}\|h^l\|_2^2 \mid y^{l+1}] = \sigma_w^2 q_{l+1}^{(N)}$, so $q_l^{(N)} \xrightarrow{\Prob} 0$ inductively by Markov's inequality. Suppose now $q_L > 0$. Conditional on $y^{l+1}$, the rows $h^l_1,\dots,h^l_N$ are i.i.d.\ sub-Gaussian with mean $0$, variance $\sigma_w^2 q_{l+1}^{(N)}$, and $\E[(h^l_i)^4 \mid y^{l+1}] \le C K_0^4 \sigma_w^4 (q_{l+1}^{(N)})^2$. Under a symmetric law $z^l_{i,j} \stackrel{d}{=} -z^l_{i,j}$, each $h^l_i$ is symmetric conditional on $y^{l+1}$, so $\max(0,h^l_i)^2 + \max(0,-h^l_i)^2 = (h^l_i)^2$ yields $\E[(y^l_i)^2 \mid y^{l+1}] = \frac{1}{2}\sigma_w^2 q_{l+1}^{(N)}$ identically. Without symmetry we use a CLT estimate that is uniform in the weight vector. For a unit vector $a \in \R^N$ and $S_a \coloneqq \sum_j a_j z^l_{i,j}$, the Berry--Esseen bound gives $\sup_x |\Prob(S_a \le x) - \Phi(x)| \le C\,\E|z^l_{i,j}|^3 \|a\|_\infty$, and $\E[S_a^4] \le C' K_0^4$ gives $\Prob(|S_a| > x) \le C' K_0^4 x^{-4}$. Splitting $\E[\max(0,S_a)^2] = \int_0^\infty 2x\,\Prob(S_a > x)\,dx$ at $x = M \asymp \|a\|_\infty^{-1/4}$ then yields $|\E[\max(0,S_a)^2] - \frac{1}{2}| \le C'' \|a\|_\infty^{1/2}$, with $C''$ depending only on $K_0$. Since $h^l_i = \sigma_w (q_{l+1}^{(N)})^{1/2} S_a$ with $a = y^{l+1}/\|y^{l+1}\|_2$ independent of the $i$-th row of $W^l$, this gives $\E[(y^l_i)^2 \mid y^{l+1}] = \bigl(\frac{1}{2} + O(\|y^{l+1}\|_\infty^{1/2} / \|y^{l+1}\|_2^{1/2})\bigr)\,\sigma_w^2 q_{l+1}^{(N)}$, uniformly in the realisation of $y^{l+1}$. At $l = L-1$ the ratio tends to $0$ by input delocalization $\|x\|_\infty / \|x\|_2 \to 0$. At every subsequent layer $l \le L-2$, sub-Gaussian maxima give $\|y^{l+1}\|_\infty \le \|h^{l+1}\|_\infty = O_P(\sqrt{\log N})$ while $\|y^{l+1}\|_2 = \Omega_P(\sqrt{N})$ inductively, so $\|y^{l+1}\|_\infty / \|y^{l+1}\|_2 = O_P(\sqrt{\log N / N}) \xrightarrow{\Prob} 0$ and $\E[(y^l_i)^2 \mid y^{l+1}] = (\frac{1}{2}\sigma_w^2 + o_P(1)) q_{l+1}^{(N)}$. In both regimes, $\operatorname{Var}(q_l^{(N)} \mid y^{l+1}) \le N^{-1}\E[(h^l_1)^4 \mid y^{l+1}] = O_P(N^{-1}(q_{l+1}^{(N)})^2) \xrightarrow{\Prob} 0$, so conditional Chebyshev's inequality and backward induction from $l = L-1$ down to $1$ prove~(i). The additional hypothesis of~(i) is used only at the first transition $l = L-1$, since later layers are delocalized automatically. Indeed, when $q_L > 0$ the conclusion of~(i) holds if and only if $\E[\max(0, S_{a})^2] \to \frac{1}{2}$ for $a = x/\|x\|_2$; both alternatives in~(i) imply this, and it fails for skewed $z$ and $x = \sqrt{N}e_1$, where $\E[\max(0,S_a)^2] = \E[(z^+)^2] \ne \frac{1}{2}$. For~(ii), observe from~\eqref{eq:ms-map} at $\tau = 0$ that whenever $\delta^l_i \ge |u^l_i|$, we have $u^l_i + \delta^l_i \ge 0$ and $u^l_i - \delta^l_i \le 0$, hence
+\begin{equation}\label{eq:exact-sat}
+\delta^l_i \ge |u^l_i| \implies m^l_i = s^l_i = \frac{u^l_i + \delta^l_i}{2}.
+\end{equation}
+At $l = L-1$, $m^L = x$ and $s^L = \epsilon\mathbf{1}$, so $\delta^{L-1}_i = \epsilon \gamma^{L-1}_i \ge \epsilon(1-\eta/2)\sigma_w\mu_1\sqrt{N}$ uniformly in $i$ w.h.p.\ by~\eqref{eq:gamma-sqrtN}, whereas $\max_i |u^{L-1}_i| = \max_i |(W^{L-1}x)_i| = O_P(\sqrt{\log N})$ since each row of $W^{L-1}$ is sub-Gaussian with variance proxy $O(\sigma_w^2/N)$ and $\|x\|_2 \le C_x\sqrt{N}$. Thus w.h.p.\ $\delta^{L-1}_i > |u^{L-1}_i|$ for all $i$, so~\eqref{eq:exact-sat} gives $m^{L-1} = s^{L-1}$ with $\min_i s^{L-1}_i \ge \epsilon\frac{1-\eta}{2}\sigma_w\mu_1\sqrt{N}$. For every subsequent stage $l \le L-2$, $m^{l+1} = s^{l+1} \ge 0$ implies $|u^l_i| = |(W^l s^{l+1})_i| \le (|W^l|s^{l+1})_i = \delta^l_i$ deterministically for all $i$, so~\eqref{eq:exact-sat} yields $m^l = s^l = \frac{1}{2}(W^l + |W^l|)s^{l+1} = (W^l)^+ s^{l+1}$. By sub-Gaussian concentration of $(W^l_{i,j})^+$, $\min_{l,i} \sum_{j=1}^N (W^l_{i,j})^+ \ge \frac{1-\eta}{2}\sigma_w\mu_1\sqrt{N}$ w.h.p.\ (as $\E[(z)^+] = \frac{1}{2}\E|z| = \frac{1}{2}\mu_1$), and induction down to $l=1$ establishes~\eqref{eq:box-blowup}.
+\end{proof}
+
+\begin{remark}[Game-theoretic meaning of the factor $1/2$ in~\eqref{eq:box-blowup}]
+Once $\delta^{L-1}_i \ge |u^{L-1}_i|$, $m^{L-1} = s^{L-1}$ means $V^{L-1}_{j+} = 2s^{L-1}_j$ while $V^{L-1}_{j-} = 0$: the lower-bound trajectory stops immediately at the cemetery floor $0$, so negative-weight transitions into Min-states contribute zero, and positive-weight transitions $(W^l)^+$ amplify the upper spread by $\frac{1}{2}\sigma_w\mu_1\sqrt{N}$ per layer.
+\end{remark}
+
+\section{Stage-Decimation RG: Two-Step ``Chapman--Bellman'' Closure}\label{sec:decimation}
+
+In a Markov chain or fixed-policy MDP, integrating out stage $l+1$ obeys linear Chapman--Kolmogorov closure. We now determine how two-step decimation $\cT^{(l,l+2)}_\tau \coloneqq \cT^l_\tau \circ \cT^{l+1}_\tau$ acts on the nonlinear stopping games of~\cite{GV2025}.
+
+\begin{proposition}[Non-closure of binary turn-based stopping games]\label{prop:nonclosure}
+The family of single-stage binary $\{\stopact,\cont\}$ turn-based stopping games~\eqref{eq:sb-plus}--\eqref{eq:sb-minus} at $\tau=0$ is not closed under composition $\cT^1_0 \circ \cT^2_0$:
+\begin{enumerate}
+\item[(i)] \emph{(Width-$1$ mixed-sign chain):} Take $k_1=k_2=k_3=1$ with $W^1=(-1)$, $b^1=1$, $W^2=(1)$, $b^2=0$. On the physical slice $V^3=(x,-x)$, $(\cT^1_0 \circ \cT^2_0)(x,-x)_+ = \max(0, 1 - \max(0,x))$, which equals $1$ on $(-\infty,0]$, $1-x$ on $[0,1]$, and $0$ on $[1,\infty)$. No single-stage map $g(x) = \max(0, \tilde{w}x + \tilde{b})$ reproduces it; in fact $\inf_{\tilde{w},\tilde{b}\in\R} \sup_{x\in[-2,2]} |g(x) - \max(0,1-\max(0,x))| \ge 1/4$.
+\item[(ii)] \emph{(Width-$2$ purely positive MDP):} Take $k_1=k_3=1$, $k_2=2$ with $W^1=(1,1)$, $b^1=0$, $W^2=(1,1)^\top$, $b^2=(0,-1)^\top$. Then $(\cT^1_0 \circ \cT^2_0)(x,-x)_+ = \max(0,x) + \max(0,x-1)$, which has three distinct slopes $(0,1,2)$, whereas any single-stage map $\max(0,\tilde{w}x+\tilde{b})$ has at most two slopes; on $[0,2]$ the uniform approximation error is at least $\frac{5-\sqrt{17}}{4} > 0.219$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+In~(i), $f(x) = \max(0,1-\max(0,x))$ satisfies $f(-2)=1$, $f(0)=1$, $f(2)=0$. Any $g(x)=\max(0,\tilde{w}x+\tilde{b})$ is convex on $\R$, so $g(0) \le \frac{1}{2}(g(-2)+g(2))$. If $\|f-g\|_{L^\infty([-2,2])} \le \delta$, then $1-\delta \le g(0) \le \frac{1}{2}(1+\delta + \delta) = \frac{1}{2} + \delta$, forcing $\delta \ge 1/4$. In~(ii), $h(x) = \max(0,x) + \max(0,x-1)$ satisfies $h(0)=0$, $h(1)=1$, $h(2)=3$. Suppose $\|h-g\|_{L^\infty([0,2])} \le \delta < 1$ for $g(x) = \max(0,\tilde{w}x+\tilde{b})$. If $\tilde{w} \le 0$, then $g(2) \le g(0) \le \delta$, contradicting $g(2) \ge 3-\delta$. If $\tilde{w} > 0$, set $x_0 = -\tilde{b}/\tilde{w}$. If $x_0 \le 0$, $g$ is affine on $[0,2]$, so $1+\delta \ge g(1) = \frac{1}{2}(g(0)+g(2)) \ge \frac{1}{2}(-\delta + 3 - \delta)$, giving $\delta \ge 1/4$. If $x_0 > 1$, $g(1) = 0$, giving $\delta \ge 1$. If $x_0 \in (0,1]$, $g(x_0) = 0$ implies $x_0 = h(x_0) \le \delta$, while $g$ is affine on $[1,2]$ with slope $\tilde{w} = g(2)-g(1) \ge (3-\delta)-(1+\delta) = 2-2\delta$; hence $1+\delta \ge g(1) = \tilde{w}(1-x_0) \ge (2-2\delta)(1-\delta)$, i.e., $2\delta^2 - 5\delta + 1 \le 0$, forcing $\delta \ge \frac{5-\sqrt{17}}{4} > 0.219$.
+\end{proof}
+
+We now show that enlarging the game class from turn-based binary stopping games to \emph{separable finite-action $\mathbb{Z}_2$-equivariant monotone concurrent stopping games} captures two-step decimation of ReLU stages exactly, with pure strategies; the enlarged class is, however, not closed under further decimation.
+
+\begin{definition}[Separable $\mathbb{Z}_2$-equivariant monotone concurrent stopping game]\label{def:concurrent-class}
+A single-stage operator $\cT : \R^{2k_{\mathrm{in}}} \to \R^{2k_{\mathrm{out}}}$ belongs to class $\mathfrak{G}_{\mathrm{sep}}(k_{\mathrm{out}}, k_{\mathrm{in}})$ if for each $i \in \{1,\dots,k_{\mathrm{out}}\}$ there exist finite nonempty continuation action sets $C^+_i, A^-_i$, rewards $b^0_i \in \R$, $R^+_i : C^+_i \to \R$, $R^-_i : A^-_i \to \R$, and nonnegative transition weights $\Gamma^{++,\pm}_i, \Gamma^{+-,\pm}_i \ge 0$ in $\R_{\ge 0}^{k_{\mathrm{in}}}$, such that with $A^+_i \coloneqq \{\stopact\} \sqcup C^+_i$ (where $\stopact$ yields zero reward and zero transition weights regardless of $a^- \in A^-_i$), $R_i(a^+,a^-) = b^0_i + R^+_i(a^+) + R^-_i(a^-)$, and $\Gamma^{\sigma\tau}_i(a^+,a^-) = \Gamma^{\sigma\tau,+}_i(a^+) + \Gamma^{\sigma\tau,-}_i(a^-)$ for $a^+ \in C^+_i$, we have
+\begin{equation}\label{eq:concurrent-sb}
+\begin{aligned}
+(\cT V)_{i+} &= \max_{a^+ \in A^+_i} \min_{a^- \in A^-_i} \Bigl\{ R_i(a^+, a^-) + \bigl\langle \Gamma^{++}_i(a^+,a^-),\, V_+ \bigr\rangle + \bigl\langle \Gamma^{+-}_i(a^+,a^-),\, V_- \bigr\rangle \Bigr\},\\
+(\cT V)_{i-} &= \min_{a^+ \in A^+_i} \max_{a^- \in A^-_i} \Bigl\{ -R_i(a^+, a^-) + \bigl\langle \Gamma^{++}_i(a^+,a^-),\, V_- \bigr\rangle + \bigl\langle \Gamma^{+-}_i(a^+,a^-),\, V_+ \bigr\rangle \Bigr\}.
+\end{aligned}
+\end{equation}
+Because $(a^+,a^-)$ decouple additively on $C^+_i \times A^-_i$ and $\stopact$ yields constant $0$, pure-strategy $\max$ and $\min$ commute identically for every $V \in \R^{2k_{\mathrm{in}}}$. Every $(a^+,a^-)$ normalizes into a stochastic stopping-game transition via $\gamma_i(a^+,a^-) \coloneqq \|\Gamma^{++}_i(a^+,a^-)\|_1 + \|\Gamma^{+-}_i(a^+,a^-)\|_1$, with transition probabilities $\Gamma/\gamma_i$ when $\gamma_i > 0$ and deterministic absorption into $\bot$ when $\gamma_i = 0$.
+\end{definition}
+
+\begin{theorem}[Exact two-step Kadanoff decimation; failure of iterated closure]\label{thm:concurrent-closure}
+\leavevmode
+\begin{enumerate}
+\item[(i)] \emph{(Two-step ReLU decimation):} Let $\cT^l_0 : \R^{2k_{l+1}} \to \R^{2k_l}$ and $\cT^{l+1}_0 : \R^{2k_{l+2}} \to \R^{2k_{l+1}}$ be single-stage ReLU stopping-game operators. For each $i \in \{1,\dots,k_l\}$, set $J^+_i = \{j : W^l_{i,j} > 0\}$ and $J^-_i = \{j : W^l_{i,j} < 0\}$. Then $\cT^l_0 \circ \cT^{l+1}_0 \in \mathfrak{G}_{\mathrm{sep}}(k_l, k_{l+2})$ with $C^+_i = 2^{J^+_i}$ and $A^-_i = 2^{J^-_i}$, where for $I_+ \subseteq J^+_i$ and $I_- \subseteq J^-_i$:
+\begin{equation}\label{eq:decimated-couplings}
+\begin{aligned}
+R_i(I_+, I_-) &= b^l_i + \sum_{j \in I_+} W^l_{i,j} b^{l+1}_j - \sum_{j \in I_-} |W^l_{i,j}| b^{l+1}_j,\\
+\Gamma^{++}_i(I_+, I_-) &= \sum_{j \in I_+} W^l_{i,j} (W^{l+1}_{j,\cdot})^+ + \sum_{j \in I_-} |W^l_{i,j}| (W^{l+1}_{j,\cdot})^- \ge 0,\\
+\Gamma^{+-}_i(I_+, I_-) &= \sum_{j \in I_+} W^l_{i,j} (W^{l+1}_{j,\cdot})^- + \sum_{j \in I_-} |W^l_{i,j}| (W^{l+1}_{j,\cdot})^+ \ge 0.
+\end{aligned}
+\end{equation}
+\item[(ii)] \emph{(Structure; failure of iterated closure):} Every $\cT \in \mathfrak{G}_{\mathrm{sep}}(k_{\mathrm{out}}, k_{\mathrm{in}})$ is coordinatewise order-preserving on $\R^{2k_{\mathrm{in}}}$ and satisfies $(\cT(y,-y))_{i-} = -(\cT(y,-y))_{i+}$. However, $\mathfrak{G}_{\mathrm{sep}}$ is not closed under composition. For the three ReLU stages $\cT^3_0$ ($W^3 = I_2$, $b^3 = 0$), $\cT^2_0$ ($W^2 = \bigl(\begin{smallmatrix}-1&0\\0&1\end{smallmatrix}\bigr)$, $b^2 = (1,0)^\top$) and $\cT^1_0$ ($W^1 = (1,1)$, $b^1 = 0$), one has $\cT^2_0 \circ \cT^3_0 \in \mathfrak{G}_{\mathrm{sep}}(2,2)$ by~(i) and $\cT^1_0 \in \mathfrak{G}_{\mathrm{sep}}(1,2)$ (take $C^+_1$ and $A^-_1$ singletons), but $\cT^1_0 \circ \cT^2_0 \circ \cT^3_0 \notin \mathfrak{G}_{\mathrm{sep}}(1,2)$.
+\item[(iii)] \emph{(Reduction to Chapman--Kolmogorov on linearity cells):} On any open polyhedral region $U \subset \R^{k_L}$ where optimal ReLU policies $(\bm{\pi}^*, \bm{\sigma}^*)$ are constant, stage decimation reduces to linear Chapman--Kolmogorov multiplication of active weight matrices, with pre-activation effective weight $W^{\mathrm{pre}}_{\mathrm{eff}} = W^l \diag(\bm{\pi}^*_{l+1}) W^{l+1}$ at stage $l$ and post-activation effective weight $W_{\mathrm{eff}} = \diag(\bm{\pi}^*_l) W^l \diag(\bm{\pi}^*_{l+1}) W^{l+1}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(i), write $Q^{l+1}_{j+} = b^{l+1}_j + (W^{l+1}_{j,\cdot})^+ V_+ + (W^{l+1}_{j,\cdot})^- V_-$ and $Q^{l+1}_{j-} = -b^{l+1}_j + (W^{l+1}_{j,\cdot})^+ V_- + (W^{l+1}_{j,\cdot})^- V_+$. Since $W^l_{i,j} > 0$ on $J^+_i$ and $|W^l_{i,j}| > 0$ on $J^-_i$, we have
+\[
+\sum_{j \in J^+_i} W^l_{i,j}\max(0, Q^{l+1}_{j+}) = \max_{I_+ \subseteq J^+_i} \sum_{j \in I_+} W^l_{i,j} Q^{l+1}_{j+}, \qquad
+\sum_{j \in J^-_i} |W^l_{i,j}|\min(0, Q^{l+1}_{j-}) = \min_{I_- \subseteq J^-_i} \sum_{j \in I_-} |W^l_{i,j}| Q^{l+1}_{j-};
+\]
+additive independence of $I_+$ and $I_-$ together with outer $\max(0,\cdot)$ yields~\eqref{eq:decimated-couplings}, and $(\cT^l_0 \circ \cT^{l+1}_0)_{i-}$ is dual.
+
+For~(ii), monotonicity follows from $\Gamma^{\cdot\cdot}_i \ge 0$, and skew-symmetry on $(y,-y)$ follows from~\eqref{eq:concurrent-sb} by exchanging $V_+$ and $-V_-$. For the counterexample, a direct computation on the full doubled space gives
+\[
+(\cT^1_0 \circ \cT^2_0 \circ \cT^3_0\, V)_{1+} = F(V) \coloneqq \min\bigl(1, \max(0, 1 + V_{1-})\bigr) + \max(0, V_{2+}).
+\]
+By~\eqref{eq:concurrent-sb} and separability, every component $(\cT V)_{i+}$ of an operator in $\mathfrak{G}_{\mathrm{sep}}$ has the form $\max(0, P(V) + Q(V))$, where $P = b^0_i + \max_{a^+ \in C^+_i}\{R^+_i(a^+) + \langle \Gamma^{++,+}_i(a^+), V_+\rangle + \langle \Gamma^{+-,+}_i(a^+), V_-\rangle\}$ is convex and $Q = \min_{a^- \in A^-_i}\{R^-_i(a^-) + \langle \Gamma^{++,-}_i(a^-), V_+\rangle + \langle \Gamma^{+-,-}_i(a^-), V_-\rangle\}$ is concave, and both are coordinatewise nondecreasing because all $\Gamma \ge 0$. Suppose $F = \max(0, P + Q)$ and restrict to the line on which $V_{2+} = 1$ and all coordinates other than $Y \coloneqq V_{1-}$ are fixed. There $F \ge 1 > 0$, so $P + Q = F$. On $\{Y > 0\}$, $F$ is constant, so the nondecreasing functions $P$ and $Q$ are both constant there; a convex nondecreasing function of $Y$ that is constant on $(0,\infty)$ is constant on $\R$. Hence $Q = F - P$ would be concave in $Y$, whereas $Y \mapsto \min(1, \max(0, 1 + Y))$ has a convex kink at $Y = -1$, a contradiction. (The composition argument fails because an inner stop option multiplies the inner Min player's payoff, so the composite payoff is not additively separable.) Finally,~(iii) follows from~\cite[Proposition~4]{GV2025}.
+\end{proof}
+
+\begin{theorem}[Two-stage Softplus variational decimation]\label{thm:softplus-decimation}
+For $\tau > 0$, let $h_2(p) \coloneqq -p\log p - (1-p)\log(1-p)$ for $p \in [0,1]$ ($0\log 0 \coloneqq 0$). Then for every $V \in \R^{2k_{l+2}}$ and $i \in \{1,\dots,k_l\}$,
+\begin{equation}\label{eq:softplus-2step}
+\begin{aligned}
+(\cT^l_\tau \circ \cT^{l+1}_\tau)(V)_{i+}
+&= \max_{p_0 \in [0,1]} \max_{p \in [0,1]^{J^+_i}} \min_{q \in [0,1]^{J^-_i}} \Biggl\{
+  p_0 b^l_i + p_0\!\sum_{j \in J^+_i} W^l_{i,j} p_j Q^{l+1}_{j+}(V)\\
+  &\qquad + p_0\!\sum_{j \in J^-_i} |W^l_{i,j}| q_j Q^{l+1}_{j-}(V) + \tau h_2(p_0)\\
+  &\qquad + \tau p_0 \Bigl(\sum_{j \in J^+_i} W^l_{i,j} h_2(p_j) - \sum_{j \in J^-_i} |W^l_{i,j}| h_2(q_j)\Bigr)
+\Biggr\},
+\end{aligned}
+\end{equation}
+and equivalently in log-partition form,
+\begin{equation}\label{eq:softplus-replica}
+(\cT^l_\tau \circ \cT^{l+1}_\tau)(V)_{i+}
+= \tau \log\!\left(1 + e^{b^l_i/\tau} \prod_{j=1}^{k_{l+1}} \bigl(1 + e^{Q^{l+1}_{j,+,\mathrm{eff}}(V)/\tau}\bigr)^{W^l_{i,j}}\right),
+\end{equation}
+where $Q^{l+1}_{j,+,\mathrm{eff}}(V)$ equals $Q^{l+1}_{j+}(V)$ if $W^l_{i,j}>0$ and $-Q^{l+1}_{j-}(V)$ if $W^l_{i,j}<0$.
+\end{theorem}
+
+\begin{proof}
+By Legendre duality of binary Shannon entropy (\cite[\S7]{GV2025}), $\phi_\tau(z) = \max_{p\in[0,1]}\{pz + \tau h_2(p)\}$ and $-\phi_\tau(-z) = \min_{q\in[0,1]}\{qz - \tau h_2(q)\}$. Applying these to $(\cT^{l+1}_\tau V)_{j+} = \phi_\tau(Q^{l+1}_{j+})$ for $j\in J^+_i$ (multiplied by $W^l_{i,j}>0$) and $(\cT^{l+1}_\tau V)_{j-} = -\phi_\tau(-Q^{l+1}_{j-})$ for $j\in J^-_i$ (multiplied by $|W^l_{i,j}|>0$), then applying $\phi_\tau(Z) = \max_{p_0\in[0,1]}\{p_0 Z + \tau h_2(p_0)\}$ and pulling $\max_p, \min_q$ outside $p_0 \ge 0$ yields~\eqref{eq:softplus-2step}. For~\eqref{eq:softplus-replica}, $(W^l_{i,j})^+(\cT^{l+1}_\tau V)_{j+} + (W^l_{i,j})^-(\cT^{l+1}_\tau V)_{j-} = W^l_{i,j}\,\tau\log(1 + e^{Q^{l+1}_{j,+,\mathrm{eff}}/\tau})$ in both cases $j \in J^+_i$ and $j \in J^-_i$, so the argument $Z$ of the outer $\phi_\tau$ satisfies $e^{Z/\tau} = e^{b^l_i/\tau}\prod_j (1 + e^{Q^{l+1}_{j,+,\mathrm{eff}}/\tau})^{W^l_{i,j}}$.
+\end{proof}
+
+\begin{remark}[Meaning of the exponents in~\eqref{eq:softplus-replica}]
+Equation~\eqref{eq:softplus-2step} reveals why two-stage Softplus does not collapse to a single-stage Boltzmann log-sum-exp: stage-$(l+1)$ entropies carry coupling-dependent local temperatures $\tau_{\mathrm{eff}}(i,j) = \tau |W^l_{i,j}| = \tau \gamma^l_i P^l_{i+,j\pm}$. Even for an undiscounted MDP ($\gamma^l_i = 1, J^-_i = \emptyset$), $p_0\sum_j P^l_{i+,j+} h_2(p_j) + h_2(p_0)$ is the \emph{causal conditional Shannon entropy} of a two-step policy observing the random state $j \sim P^l_{i+,\cdot}$ before acting. Correspondingly, the exponents in~\eqref{eq:softplus-replica} are the transition probabilities $P^l_{i+,j+} \in (0,1)$: the stage-$(l+1)$ log-partition functions enter through the quenched average $\sum_j P^l_{i+,j+}\log(1 + e^{Q^{l+1}_{j+}/\tau})$ over the random transition, not through a single log-sum-exp. Negative couplings $W^l_{i,j} < 0$ enter with negative exponents.
+\end{remark}
+
+\section{Feature-Space RG and Emergent Softplus Regularization}\label{sec:emergent}
+
+\subsection{Exact low-rank collective projection and spectral UV truncation}
+
+In the continuum mean-field game~\eqref{eq:mf-sb}, suppose $K^l$ admits a decomposition into $R$ resolved infrared (IR) modes plus an ultraviolet (UV) remainder:
+\begin{equation}\label{eq:ir-uv-split}
+K^l(\theta, \theta') = \sum_{r=1}^R u^l_r(\theta) v^l_r(\theta') + K^l_{>R}(\theta, \theta').
+\end{equation}
+
+\begin{theorem}[Collective order-parameter RG projection]\label{thm:low-rank}
+Restrict to the physical slice $V^{l,\mathrm{MF}}_- = -V^{l,\mathrm{MF}}_+$.
+\begin{enumerate}
+\item[(i)] \emph{(Exact finite-dimensional projection when $K^l_{>R} \equiv 0$):} Suppose $K^l(\theta,\theta') = \sum_{r=1}^{R_l} u^l_r(\theta)v^l_r(\theta')$ for $1 \le l \le L-1$, and set $M^{l+1}_r \coloneqq \int_{\Omega_{l+1}} v^l_r(\theta') V^{l+1,\mathrm{MF}}_+(\theta')\,\mu_{l+1}(d\theta')$ ($M^{l+1} \in \R^{R_l}$). Then for every $\tau \ge 0$, $V^{l,\mathrm{MF}}_+(\theta) = \phi_\tau\bigl(b^l(\theta) + \sum_{r=1}^{R_l} u^l_r(\theta) M^{l+1}_r\bigr)$, and $(M^l)_{l=2}^L$ obeys the exact finite-dimensional recursion
+\begin{equation}\label{eq:collective-map}
+M^l_q = \int_{\Omega_l} v^{l-1}_q(\theta)\,\phi_\tau\!\Biggl(b^l(\theta) + \sum_{r=1}^{R_l} u^l_r(\theta) M^{l+1}_r\Biggr)\,\mu_l(d\theta) \qquad (1 \le q \le R_{l-1}).
+\end{equation}
+The same exact projection holds at any finite width $N_l$ upon replacing $\mu_l$ by the empirical measure $\mu_l^{(N)}$.
+\item[(ii)] \emph{(Spectral UV truncation error):} Let $\widetilde{V}^{l,\mathrm{MF}}_+$ be the solution obtained by dropping $K^l_{>R}$ at every stage, and define the UV tail norm $\varepsilon_l \coloneqq \sup_{\theta\in\Omega_l} \int_{\Omega_{l+1}} |K^l_{>R}(\theta,\theta')|\,\mu_{l+1}(d\theta')$ and IR gain $\bar{\gamma}^{\mathrm{IR}}_l \coloneqq \sup_{\theta\in\Omega_l} \int_{\Omega_{l+1}} |K^l_{\le R}(\theta,\theta')|\,\mu_{l+1}(d\theta')$. Then for all $\tau \ge 0$ and $1 \le l \le L-1$,
+\begin{equation}\label{eq:uv-trunc-bound}
+\bigl\|V^{l,\mathrm{MF}}_+ - \widetilde{V}^{l,\mathrm{MF}}_+\bigr\|_{L^\infty(\mu_l)}
+\le \sum_{m=l}^{L-1} \Biggl(\prod_{q=l}^{m-1} \bar{\gamma}^{\mathrm{IR}}_q\Biggr) \varepsilon_m \bigl\|V^{m+1,\mathrm{MF}}_+\bigr\|_{L^\infty(\mu_{m+1})}.
+\end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+On $V^{l+1}_- = -V^{l+1}_+$, $K^{l,+}V^{l+1}_+ + K^{l,-}V^{l+1}_- = K^l V^{l+1}_+$, so substituting $K^l = \sum_r u^l_r \otimes v^l_r$ directly yields~(i). For~(ii), $1$-Lipschitzness of $\phi_\tau$ gives $|V^l_+(\theta) - \widetilde{V}^l_+(\theta)| \le |\int K^l_{\le R}(\theta,\theta')(V^{l+1}_+ - \widetilde{V}^{l+1}_+)\,d\mu_{l+1}| + |\int K^l_{>R}(\theta,\theta') V^{l+1}_+\,d\mu_{l+1}| \le \bar{\gamma}^{\mathrm{IR}}_l \|V^{l+1}_+ - \widetilde{V}^{l+1}_+\|_\infty + \varepsilon_l \|V^{l+1}_+\|_\infty$; iterating from $l=L-1$ down to $1$ proves~\eqref{eq:uv-trunc-bound}.
+\end{proof}
+
+\subsection{Emergence of Softplus games from coarse-grained zero-temperature ReLU games}
+
+In~\cite[\S8]{GV2025}, the Softplus game ($\tau > 0$) is introduced by adding explicit Shannon-entropy penalties to the ReLU game ($\tau = 0$). We now show that coarse-graining a \emph{strictly zero-temperature} ($\tau = 0$) ReLU game over UV intra-block disorder automatically generates the Softplus Shapley--Bellman operator as its effective IR theory.
+
+\begin{theorem}[Emergent Softplus regularization under UV coarse-graining]\label{thm:emergent-softplus}
+\leavevmode
+\begin{enumerate}
+\item[(i)] \emph{(Exact Logistic/Gumbel identity):} Let $\xi \sim \mathrm{Logistic}(0,\tau)$ with $\tau > 0$, having density $f_\tau(\xi) = \tau^{-1} e^{-\xi/\tau}(1 + e^{-\xi/\tau})^{-2}$ (equivalently $\xi \stackrel{d}{=} G_1 - G_2$ for i.i.d.\ $\mathrm{Gumbel}(0,\tau)$ action perturbations). Then for every $\bar{u} \in \R$,
+\begin{equation}\label{eq:logistic-relu-softplus}
+\E_\xi\bigl[\ReLU(\bar{u} + \xi)\bigr] = \tau \log\bigl(1 + e^{\bar{u}/\tau}\bigr) = \phi_\tau(\bar{u}).
+\end{equation}
+Consequently, consider a block-structured $L$-stage ReLU ($\tau=0$) game on $M$ blocks of $N_{\mathrm{sub}}$ neurons ($N = M N_{\mathrm{sub}}$) with couplings $W^l_{(\alpha,a),(\beta,b)} = N_{\mathrm{sub}}^{-1} K^l_{\alpha\beta}$, terminal inputs $x_{(\alpha,a)} = \bar{x}_\alpha$, and independent biases $b^l_{(\alpha,a)} = \bar{b}^l_\alpha + \xi^l_{(\alpha,a)}$ with $\xi^l_{(\alpha,a)} \stackrel{\mathrm{i.i.d.}}{\sim} \mathrm{Logistic}(0,\tau)$. As $N_{\mathrm{sub}} \to \infty$, the block-averaged ReLU values $\widehat{V}^{l,(N_{\mathrm{sub}})}_{\alpha\pm} \coloneqq N_{\mathrm{sub}}^{-1}\sum_{a=1}^{N_{\mathrm{sub}}} V^l_{(\alpha,a)\pm}$ on the physical slice converge at rate $O_P(N_{\mathrm{sub}}^{-1/2})$ to the \emph{exact} $M$-neuron Softplus game value $V^{l,\mathrm{Soft}}_\tau$ at temperature $\tau$.
+\item[(ii)] \emph{(Gaussian UV disorder and uniform Softplus proximity):} For $\xi \sim \mathcal{N}(0,\sigma^2)$ ($\sigma > 0$), $\psi_\sigma(\bar{u}) \coloneqq \E_\xi[\ReLU(\bar{u}+\xi)] = \bar{u}\Phi(\bar{u}/\sigma) + \sigma\varphi(\bar{u}/\sigma)$ satisfies
+\begin{equation}\label{eq:gauss-softplus-bound}
+\inf_{\tau > 0} \sup_{\bar{u} \in \R} \bigl|\psi_\sigma(\bar{u}) - \phi_\tau(\bar{u})\bigr| = c_* \sigma, \qquad c_* \in [0.0086768,\ 0.0086778] \quad (\text{so } c_* < 0.0087).
+\end{equation}
+The infimum is attained, and every minimiser $\tau_* = \kappa_* \sigma$ satisfies $\kappa_* \in (0.563032,\ 0.563039)$ (and matching at $\bar{u}=0$ gives $\tau_0 = (\sqrt{2\pi}\log 2)^{-1}\sigma \approx 0.5756\,\sigma$ with uniform error $< 0.0118\,\sigma$). The numerical constants in~(ii) are computer-assisted: they are certified in outward-rounded interval arithmetic, see the proof.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~\eqref{eq:logistic-relu-softplus}, note that $F_\tau(\xi) = (1 + e^{-\xi/\tau})^{-1}$ satisfies $F'_\tau = f_\tau$ and $1 - F_\tau(\xi) = (1 + e^{\xi/\tau})^{-1}$. Integrating by parts on $[-\bar{u}, \infty)$:
+\[
+\int_{-\bar{u}}^\infty (\bar{u}+\xi) f_\tau(\xi)\,d\xi
+= \Bigl[(\bar{u}+\xi)\bigl(F_\tau(\xi)-1\bigr)\Bigr]_{-\bar{u}}^\infty + \int_{-\bar{u}}^\infty \frac{d\xi}{1 + e^{\xi/\tau}}
+= \int_{-\infty}^{\bar{u}} \frac{dz}{1 + e^{-z/\tau}} = \tau\log\bigl(1 + e^{\bar{u}/\tau}\bigr).
+\]
+In the block ReLU network, backward induction from $l=L$ shows that at stage $l$, the pre-activation at neuron $(\alpha,a)$ is $\bar{u}^{l,(N_{\mathrm{sub}})}_\alpha + \xi^l_{(\alpha,a)}$ where $\bar{u}^{l,(N_{\mathrm{sub}})}_\alpha = \bar{b}^l_\alpha + \sum_\beta K^l_{\alpha\beta} \widehat{V}^{l+1,(N_{\mathrm{sub}})}_{\beta+}$. Conditional on stages $>l$, $\ReLU(\bar{u}^{l,(N_{\mathrm{sub}})}_\alpha + \xi^l_{(\alpha,a)})$ ($1 \le a \le N_{\mathrm{sub}}$) are i.i.d.\ sub-exponential variables with conditional expectation $\phi_\tau(\bar{u}^{l,(N_{\mathrm{sub}})}_\alpha)$ by~\eqref{eq:logistic-relu-softplus}; Chebyshev/Bernstein concentration plus $1$-Lipschitzness of $\phi_\tau$ yields $O_P(N_{\mathrm{sub}}^{-1/2})$ convergence to $V^{l,\mathrm{Soft}}_\tau$.
+
+For~(ii), scale invariance $\psi_\sigma(\sigma z) = \sigma \psi_1(z)$ and $\phi_{\kappa\sigma}(\sigma z) = \sigma \phi_\kappa(z)$ reduces~\eqref{eq:gauss-softplus-bound} to $\delta(\kappa) \coloneqq \sup_{z\in\R} |\psi_1(z) - \phi_\kappa(z)|$. Both $\psi_1(z) - \max(0,z)$ and $\phi_\kappa(z) - \max(0,z)$ are even functions on $\R$ that decay super-exponentially/exponentially as $|z|\to\infty$: specifically for $z > 0$, $0 \le \psi_1(z) - z = \int_z^\infty (t-z)\varphi(t)\,dt \le \varphi(z)/z$ and $0 \le \phi_\kappa(z) - z = \kappa\log(1 + e^{-z/\kappa}) \le \kappa e^{-z/\kappa}$. Hence $|\psi_1(z) - \phi_\kappa(z)| \le \max(\varphi(z)/z, \kappa e^{-z/\kappa})$ for all $z > 0$, which is $< 1.4\times 10^{-5}$ for $z \ge 6$ and $< 3.2\times 10^{-10}$ for $z \ge 12$ at the rational witness $\kappa_{\mathrm{cert}} = 56303395/10^8 = 0.56303395$ (the numerically located minimiser rounding to $\kappa_* \approx 0.5630$; the further digits are needed since at $\kappa = 0.5630$ exactly $|\psi_1(0) - \phi_\kappa(0)| = (2\pi)^{-1/2} - 0.5630\log 2 > 0.0087004 > 0.0087$). On any subinterval $[a,b] \subset [0,6]$, both $\psi_1'(z) = \Phi(z)$ and $\phi_\kappa'(z) = \sigma(z/\kappa) \coloneqq (1 + e^{-z/\kappa})^{-1}$ are strictly increasing (in $[\frac{1}{2}, 1]$, so $\psi_1 - \phi_\kappa$ is globally $\frac{1}{2}$-Lipschitz), giving the local derivative bound $L_{[a,b]} \coloneqq \max(|\Phi(a) - \sigma(b/\kappa)|, |\Phi(b) - \sigma(a/\kappa)|)$ and $\sup_{z\in[a,b]} |\psi_1(z) - \phi_\kappa(z)| \le \max(|\psi_1(a) - \phi_\kappa(a)|, |\psi_1(b) - \phi_\kappa(b)|) + L_{[a,b]}(b-a)/2$. Evaluating this enclosure in 50-digit outward-rounded interval arithmetic (\texttt{mpmath.iv}, using the nonnegative series $\Phi(z) = \frac{1}{2} + \varphi(z)\sum_{n\ge 0} z^{2n+1}/(2n+1)!!$ with explicit geometric remainder) over $1{,}500$ uniform subintervals of $[0,3]$ and $300$ of $[3,6]$ certifies $U_{\mathrm{cert}} \coloneqq 0.0086777735 > \delta(\kappa_{\mathrm{cert}})$, so $c_* \le \delta(\kappa_{\mathrm{cert}}) < 0.0086778 < 0.0087$ (and identically $\delta(\kappa_0) < 0.011781 < 0.0118$ at $\kappa_0 = (\sqrt{2\pi}\log 2)^{-1}$).
+
+\emph{Existence, location of minimisers, and lower bound on $c_*$.} Since $\partial_\kappa \phi_\kappa(z) = \log(1 + e^{z/\kappa}) - (z/\kappa)\,\sigma(z/\kappa)$ is the binary entropy (in nats) of $\sigma(z/\kappa)$, it lies in $[0, \log 2]$. Hence $f_\kappa \coloneqq \psi_1 - \phi_\kappa$ is pointwise nonincreasing in $\kappa$, and $\delta$ is $(\log 2)$-Lipschitz, in particular continuous. Set $A(\kappa) \coloneqq f_\kappa(0) = (2\pi)^{-1/2} - \kappa\log 2$ and $B(\kappa) \coloneqq -f_\kappa(z_1)$ with $z_1 = 1.5834$ (close to the negative extremum of $f_{\kappa_{\mathrm{cert}}}$). Both are lower bounds for $\delta(\kappa)$; $A$ is decreasing and $B$ is nondecreasing. The sublevel set $S \coloneqq \{\kappa > 0 : \delta(\kappa) \le \delta(\kappa_{\mathrm{cert}})\}$ is closed and contains $\kappa_{\mathrm{cert}}$. On $S$, $A(\kappa) \le U_{\mathrm{cert}}$ gives $\kappa \ge ((2\pi)^{-1/2} - U_{\mathrm{cert}})/\log 2 > 0.563032$, and $B(\kappa) \le U_{\mathrm{cert}}$ gives $\kappa < 0.563039$, because the same interval arithmetic gives $B(0.563039) > 0.0086779 > U_{\mathrm{cert}}$. So $S$ is compact, $\delta$ attains $c_*$ on $S$, and every minimiser lies in $(0.563032, 0.563039)$. Finally, $\delta(\kappa) \ge A(\kappa) \ge A(\kappa_{\mathrm{cert}})$ for $\kappa \le \kappa_{\mathrm{cert}}$ and $\delta(\kappa) \ge B(\kappa) \ge B(\kappa_{\mathrm{cert}})$ for $\kappa \ge \kappa_{\mathrm{cert}}$, so $c_* \ge \min(A(\kappa_{\mathrm{cert}}), B(\kappa_{\mathrm{cert}})) > 0.0086768$ (interval arithmetic gives $A(\kappa_{\mathrm{cert}}) > 0.0086768$ and $B(\kappa_{\mathrm{cert}}) > 0.0086768$). These computations are in \texttt{verify\_rg\_shapley\_bellman.py} (\texttt{\_certify\_gaussian\_softplus\_iv}).
+\end{proof}
+
+\begin{remark}[Heuristic extension to layerwise Gaussian synaptic disorder]\label{rem:gaussian-synaptic}
+Suppose independent layerwise synaptic UV disorder $(W^l_{\mathrm{UV}})_{ij} = \frac{\sigma_{\mathrm{UV}}}{\sqrt{N}} z^l_{ij}$ ($\E z = 0$, $\E z^2 = 1$) is added to a rank-$R$ mean-field kernel across untied layers. Treating the UV pre-activation fluctuation $(W^l_{\mathrm{UV}} y^{l+1})_i$ as asymptotically Gaussian conditional on layer $l+1$ (following the standard infinite-width Gaussian-conditioning heuristic~\cite{Poole2016,RYH2022}) suggests a coupled macroscopic mean--variance recursion for $(M^l, c_l)$ with endogenous smoothing scale $\sigma_{\mathrm{eff},l} = \sigma_{\mathrm{UV}}\sqrt{c_{l+1}}$, where $c_{l+1} = \lim_{N\to\infty} N^{-1}\|y^{l+1}\|_2^2$, and effective single-stage activation $\psi_{\sigma_{\mathrm{eff},l}}$ uniformly within $0.0087\,\sigma_{\mathrm{eff},l}$ of Softplus by Theorem~\ref{thm:emergent-softplus}(ii). A rigorous multi-layer convergence proof for this coupled flow is left outside the scope of the present note.
+\end{remark}
+
+\subsection{Monotone block-lumping game envelopes and discount renormalization}
+
+When no UV randomness is assumed, partitioning $\Omega_l = \bigsqcup_{\alpha=1}^{M_l} B^l_\alpha$ ($\mu_l(B^l_\alpha) > 0$) yields deterministic reduced-order upper and lower games via monotonicity of~\eqref{eq:sb-plus}--\eqref{eq:sb-minus}.
+
+\begin{theorem}[Coarse-grained monotone envelopes and discount renormalization]\label{thm:block-envelopes}
+Given partitions $\Omega_l = \bigsqcup_{\alpha=1}^{M_l} B^l_\alpha$, define block coupling intervals for $1 \le \alpha \le M_l$, $1 \le \beta \le M_{l+1}$:
+\[
+\underline{K}^{l,\pm}_{\alpha\beta} \coloneqq \inf_{\theta \in B^l_\alpha} \int_{B^{l+1}_\beta} K^l(\theta,\theta')^\pm\,\mu_{l+1}(d\theta'), \qquad
+\overline{K}^{l,\pm}_{\alpha\beta} \coloneqq \sup_{\theta \in B^l_\alpha} \int_{B^{l+1}_\beta} K^l(\theta,\theta')^\pm\,\mu_{l+1}(d\theta'),
+\]
+and $\underline{b}^l_\alpha \coloneqq \inf_{B^l_\alpha} b^l$, $\overline{b}^l_\alpha \coloneqq \sup_{B^l_\alpha} b^l$. Define reduced vectors $(\overline{V}^l_+, \overline{V}^l_-), (\underline{V}^l_+, \underline{V}^l_-) \in \R^{2M_l}$ from $\overline{V}^L_{\alpha\pm} = \sup_{\theta\in B^L_\alpha} V^{L,\mathrm{MF}}_\pm(\theta)$ and $\underline{V}^L_{\alpha\pm} = \inf_{\theta\in B^L_\alpha} V^{L,\mathrm{MF}}_\pm(\theta)$ by
+\begin{equation}\label{eq:block-envelope}
+\overline{V}^l_{\alpha+} = \phi_\tau\!\Bigl(\overline{b}^l_\alpha + \sum_\beta \bigl[\overline{K}^{l,+}_{\alpha\beta}(\overline{V}^{l+1}_{\beta+})^+ - \underline{K}^{l,+}_{\alpha\beta}(\overline{V}^{l+1}_{\beta+})^- + \overline{K}^{l,-}_{\alpha\beta}(\overline{V}^{l+1}_{\beta-})^+ - \underline{K}^{l,-}_{\alpha\beta}(\overline{V}^{l+1}_{\beta-})^-\bigr]\Bigr),
+\end{equation}
+with dual formulas for $\overline{V}^l_{\alpha-}$ and $(\underline{V}^l_{\alpha\pm})$. Then:
+\begin{enumerate}
+\item[(i)] \emph{(Pointwise bracketing):} For every $1 \le l \le L$, $\alpha \in \{1,\dots,M_l\}$, and $\theta \in B^l_\alpha$, $\underline{V}^l_{\alpha\pm} \le V^{l,\mathrm{MF}}_\pm(\theta) \le \overline{V}^l_{\alpha\pm}$. Moreover, if $K^l, b^l, V^{L,\mathrm{MF}}_\pm$ are $L_{\mathrm{Lip}}$-Lipschitz on metric spaces $(\Omega_l, d_l)$ and $\max_{l,\alpha} \operatorname{diam}(B^l_\alpha) \le \varepsilon$, then $\max_\alpha (\overline{V}^1_{\alpha+} - \underline{V}^1_{\alpha+}) = O(\varepsilon)$.
+\item[(ii)] \emph{(Downward discount renormalization):} For block-averaged effective couplings
+\[
+\widetilde{K}^l_{\alpha\beta} \coloneqq \frac{1}{\mu_l(B^l_\alpha)\mu_{l+1}(B^{l+1}_\beta)}\int_{B^l_\alpha \times B^{l+1}_\beta} K^l\,d(\mu_l\otimes\mu_{l+1}),
+\]
+the coarse-grained row discount $\widetilde{\gamma}^l_\alpha \coloneqq \sum_{\beta=1}^{M_{l+1}} \mu_{l+1}(B^{l+1}_\beta)|\widetilde{K}^l_{\alpha\beta}|$ satisfies
+\begin{equation}\label{eq:gamma-renorm}
+\widetilde{\gamma}^l_\alpha \le \frac{1}{\mu_l(B^l_\alpha)} \int_{B^l_\alpha} \gamma^l(\theta)\,\mu_l(d\theta),
+\end{equation}
+with strict inequality whenever $K^l$ takes both positive and negative values on sets of positive $(\mu_l\otimes\mu_{l+1})$-measure inside some $B^l_\alpha \times B^{l+1}_\beta$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For any $c \in [\underline{c}, \overline{c}]$ with $0 \le \underline{c} \le \overline{c}$ and $v \le \overline{v}$, $c v \le c \overline{v} \le \overline{c}(\overline{v})^+ - \underline{c}(\overline{v})^-$. Summing over $\beta$ and applying monotonicity of $\phi_\tau$ proves $\overline{V}^l_{\alpha+} \ge V^{l,\mathrm{MF}}_+(\theta)$ by backward induction, and similarly for the remaining bounds; Lipschitz stability follows because $\overline{K}^{l,\pm}_{\alpha\beta} - \underline{K}^{l,\pm}_{\alpha\beta} \le L_{\mathrm{Lip}}\mu_{l+1}(B^{l+1}_\beta)\varepsilon$ and $\overline{b}^l_\alpha - \underline{b}^l_\alpha \le L_{\mathrm{Lip}}\varepsilon$. Inequality~\eqref{eq:gamma-renorm} is the triangle inequality $|\int_{B^l_\alpha\times B^{l+1}_\beta} K^l| \le \int_{B^l_\alpha\times B^{l+1}_\beta} |K^l|$ summed over $\beta$, which is strict iff $K^l$ changes sign on a positive-measure subset of some $B^l_\alpha \times B^{l+1}_\beta$.
+\end{proof}
+
+\section{Depth-Flow RG (\texorpdfstring{$L \to \infty$}{L -> infty}), Criticality, and Exact Exponents}\label{sec:depth-rg}
+
+We finally study depth iteration $t = L - l = 0, 1, 2, \dots$ of homogeneous and disordered Shapley--Bellman operators, connecting~\cite{GV2025} to infinite-horizon ergodic/asymptotic game theory~\cite{BK1976,AGH2015,AGGG2019}.
+
+\begin{proposition}[Scale--temperature RG duality]\label{prop:scale-temp}
+For all $\tau \ge 0$, $\gamma > 0$, and $z \in \R$, $\phi_\tau(\gamma z) = \gamma\,\phi_{\tau/\gamma}(z)$. Hence under field rescaling $\widetilde{V}^l \coloneqq \Gamma_l^{-1} V^l$ with $\Gamma_l = \gamma^{L-l}$ on a homogeneous layer of gain $\gamma > 0$ and zero bias, $\widetilde{V}$ obeys a unit-gain Shapley--Bellman recursion with running temperature $\tau_{\mathrm{eff}}(t) = \tau \gamma^{-t}$: $\tau_{\mathrm{eff}} \to 0$ (IR ReLU limit) if $\gamma > 1$, $\tau_{\mathrm{eff}} \to \infty$ if $\gamma < 1$, and $\tau_{\mathrm{eff}} \equiv \tau$ (marginal) at $\gamma = 1$.
+\end{proposition}
+
+\begin{proof}
+For $\tau > 0$, $\phi_\tau(\gamma z) = \tau\log(1 + e^{\gamma z/\tau}) = \gamma(\tau/\gamma)\log(1 + e^{z/(\tau/\gamma)}) = \gamma\phi_{\tau/\gamma}(z)$; $\tau = 0$ is positive $1$-homogeneity of $\max(0,\cdot)$.
+\end{proof}
+
+\begin{theorem}[Homogeneous mean-field depth RG: cooperative vs.\ frustrated phases]\label{thm:homog-rg}
+Consider the homogeneous mean-field recursion $m_{t+1} = \phi_\tau(\mu_w m_t + \mu_b)$ ($t \ge 0$, $m_0 = x \in \R$).
+\begin{enumerate}
+\item[(i)] \emph{(Critical cooperative MDP, $\mu_w = 1$, $\tau > 0$):} For every $\mu_b \in \R$, $x \in \R$, and integer $t \ge 0$,
+\begin{equation}\label{eq:crit-mdp-exact}
+m_t = \tau \log\!\Biggl(\sum_{k=0}^{t-1} e^{k\mu_b/\tau} + e^{(t\mu_b + x)/\tau}\Biggr).
+\end{equation}
+As $t \to \infty$: if $\mu_b < 0$, $m_t \to -\tau\log(1 - e^{\mu_b/\tau}) < \infty$; if $\mu_b = 0$, $m_t = \tau\log(t + e^{x/\tau}) = \tau\log t + O(t^{-1})$ (logarithmic stopping-time entropy growth); if $\mu_b > 0$, $m_t = \mu_b t + \tau\log\bigl(\frac{1}{e^{\mu_b/\tau} - 1} + e^{x/\tau}\bigr) + o(1)$.
+\item[(ii)] \emph{(Frustrated alternating Max--Min game, $\mu_w = -\gamma < 0$):}
+\begin{itemize}
+\item At $\tau = 0$: if $\mu_b \le 0$, $m_t = 0$ for all $t \ge 2$. If $\mu_b > 0$, the unique fixed point $m^* = \frac{\mu_b}{1+\gamma}$ is globally attracting for $0 < \gamma < 1$, surrounded by period-$2$ orbits $m \in [0,\mu_b]$ at $\gamma = 1$, and unstable for $\gamma > 1$, where every trajectory with $m_0 \neq m^*$ enters the \emph{exact N\'eel $2$-cycle} $(0, \mu_b, 0, \mu_b, \dots)$ in finite time (two distinct fixed points $0$ and $\mu_b$ of the decimated map $\cT_0 \circ \cT_0$, breaking odd/even horizon symmetry).
+\item At $\tau > 0$: $f_\tau(m) = \phi_\tau(\mu_b - \gamma m)$ admits a unique fixed point $m^* \in (0,\infty)$ for all $(\gamma,\mu_b)$. If $0 < \gamma \le 1$, $m^*$ is globally asymptotically stable for all $\mu_b \in \R$. If $\gamma > 1$, $m^*$ is locally asymptotically stable for $\mu_b < \mu_{b,c}(\gamma,\tau)$ and undergoes a supercritical period-doubling bifurcation into a stable $2$-cycle at the exact threshold
+\begin{equation}\label{eq:flip-curve}
+\mu_{b,c}(\gamma, \tau) = \tau\bigl[\gamma\log\gamma - (\gamma+1)\log(\gamma-1)\bigr], \qquad
+m^*_c = \tau\log\!\Bigl(\frac{\gamma}{\gamma-1}\Bigr).
+\end{equation}
+\end{itemize}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(i), set $Y_t \coloneqq e^{m_t/\tau}$ and $\beta \coloneqq e^{\mu_b/\tau}$. Then $Y_{t+1} = e^{\phi_\tau(m_t+\mu_b)/\tau} = 1 + \beta Y_t$; solving this linear recurrence from $Y_0 = e^{x/\tau}$ gives $Y_t = \sum_{k=0}^{t-1} \beta^k + \beta^t Y_0$, which is~\eqref{eq:crit-mdp-exact}. The limits follow from $\sum_{k=0}^{t-1}\beta^k \to (1-\beta)^{-1}$ for $\beta < 1$, $\sum_{k=0}^{t-1}\beta^k = t$ for $\beta = 1$, and $\beta^{-t}\sum_{k=0}^{t-1}\beta^k = \sum_{j=1}^{t}\beta^{-j} \to (\beta - 1)^{-1}$ for $\beta > 1$.
+
+For~(ii) at $\tau=0$ with $\mu_b>0$ and $\gamma>1$: since $f_0(m) = \max(0, \mu_b - \gamma m)$ is strictly decreasing with positive values on $(-\infty, \mu_b/\gamma)$ and vanishes on $[\mu_b/\gamma, \infty)$, and $m^* = \frac{\mu_b}{1+\gamma} \in (0, \mu_b/\gamma)$, the preimage $f_0^{-1}(\{m^*\})$ is the singleton $\{m^*\}$ (hence $f_0^{-k}(\{m^*\}) = \{m^*\}$ for all $k \ge 1$). For any $m_0 \neq m^*$: if $m_0 \ge \mu_b/\gamma$, then $m_1 = 0$, $m_2 = \mu_b$, and $m_3 = \max(0, \mu_b(1-\gamma)) = 0$; if $m_0 \le 0$, then $m_1 = \mu_b - \gamma m_0 \ge \mu_b > \mu_b/\gamma$, whence $m_2 = 0$, $m_3 = \mu_b$, $m_4 = 0$; finally, if $m_0 \in (0, \mu_b/\gamma) \setminus \{m^*\}$, then while $m_t \in (0, \mu_b/\gamma)$ we have $m_{t+1} = \mu_b - \gamma m_t$ and $|m_t - m^*| = \gamma^t |m_0 - m^*|$, so $m_t$ must exit $(0, \mu_b/\gamma)$ at a first index $T \ge 1$ where $m_T = \mu_b - \gamma m_{T-1} > 0$, forcing $m_T \ge \mu_b/\gamma$ and hence $m_{T+1} = 0$, locking onto $(0, \mu_b)$. At $\tau > 0$, $f_\tau(m) - m$ strictly decreases from $\phi_\tau(\mu_b) > 0$ at $m=0$ to $-\infty$ as $m\to\infty$, giving a unique $m^* > 0$. Setting $\sigma(z) = (1+e^{-z})^{-1}$ at $z = (\mu_b - \gamma m)/\tau$, we have $f'_\tau(m) = -\gamma\sigma(z) \in (-\gamma, 0)$, $(\log|f'_\tau|)' = -\frac{\gamma}{\tau}(1-\sigma(z))$, and Schwarzian derivative
+\[
+S f_\tau(m) = \bigl(\log|f'_\tau(m)|\bigr)'' - \frac{1}{2}\Bigl(\bigl(\log|f'_\tau(m)|\bigr)'\Bigr)^2 = -\frac{\gamma^2}{2\tau^2}\bigl(1 - \sigma(z)^2\bigr) < 0 \qquad \forall m \in \R.
+\]
+By Singer's theorem for maps with negative Schwarzian derivative, $m^*$ is globally asymptotically stable whenever $f'_\tau(m^*) \ge -1$ (in particular for all $\mu_b \in \R$ when $\gamma \le 1$), and undergoes a supercritical flip bifurcation into a unique attracting $2$-cycle as $f'_\tau(m^*)$ crosses $-1$. Solving $\gamma\sigma((\mu_b - \gamma m^*)/\tau) = 1$ gives $e^{-(\mu_b-\gamma m^*)/\tau} = \gamma - 1$, hence $m^*_c = \tau\log(\gamma/(\gamma-1))$ and $\mu_{b,c} = \gamma m^*_c - \tau\log(\gamma-1)$, proving~\eqref{eq:flip-curve}.
+\end{proof}
+
+\begin{theorem}[Critical Gaussian Softplus RG flow and exact $\zeta(3)$ beta function]\label{thm:zeta3-rg}
+Consider the disordered mean-field variance recursion at the ReLU critical point ($\sigma_w = \sqrt{2}$, $\mu_w = 0$, $b = 0$) with temperature $\tau > 0$:
+\begin{equation}\label{eq:crit-gauss-map}
+q_{t+1} = 2\,\E_{z \sim \mathcal{N}(0,1)}\bigl[\phi_\tau(\sqrt{q_t}\,z)^2\bigr] \qquad (t \ge 0,\; q_0 > 0).
+\end{equation}
+\begin{enumerate}
+\item[(i)] \emph{(Exact integral identity and $\zeta(3)$ evaluation):} For every $\tilde{\tau} > 0$,
+\begin{equation}\label{eq:exact-integral}
+\E_{z \sim \mathcal{N}(0,1)}\bigl[\phi_{\tilde{\tau}}(z)^2\bigr]
+= \frac{1}{2} + \sqrt{\frac{2}{\pi}}\,\tilde{\tau}^3 \int_0^\infty \Bigl(w\log(1+e^{-w}) + \bigl[\log(1+e^{-w})\bigr]^2\Bigr) e^{-\frac{1}{2}\tilde{\tau}^2 w^2}\,dw,
+\end{equation}
+and the $w$-moments at $\tilde{\tau}=0$ equal
+\begin{equation}\label{eq:zeta3-split}
+\int_0^\infty w\log(1+e^{-w})\,dw = \frac{3}{4}\zeta(3), \quad
+\int_0^\infty \bigl[\log(1+e^{-w})\bigr]^2\,dw = \frac{1}{4}\zeta(3), \quad
+C_3 \coloneqq \frac{3}{4}\zeta(3) + \frac{1}{4}\zeta(3) = \zeta(3).
+\end{equation}
+\item[(ii)] \emph{(Non-asymptotic two-sided bounds and $t^{2/3}$ self-cooling):} Let $C_5 \coloneqq \int_0^\infty w^2(w\log(1+e^{-w}) + [\log(1+e^{-w})]^2)\,dw \in (\frac{45}{8}\zeta(5),\, \frac{45}{8}\zeta(5)+\frac{1}{4})$. For all $q_t > 0$ and $\tau > 0$,
+\begin{equation}\label{eq:two-sided-q}
+q_t + 2\sqrt{\frac{2}{\pi}}\,\zeta(3)\,\frac{\tau^3}{\sqrt{q_t}} - \sqrt{\frac{2}{\pi}}\,C_5\,\frac{\tau^5}{q_t^{3/2}}
+\;\le\; q_{t+1} \;\le\;
+q_t + 2\sqrt{\frac{2}{\pi}}\,\zeta(3)\,\frac{\tau^3}{\sqrt{q_t}}.
+\end{equation}
+Consequently, as $t \to \infty$,
+\begin{equation}\label{eq:t23-law}
+q_t = \Bigl(3\sqrt{\frac{2}{\pi}}\,\zeta(3)\Bigr)^{2/3} \tau^2\, t^{2/3}\bigl(1 + O(t^{-2/3}\log t)\bigr), \qquad
+\tilde{\tau}_t \coloneqq \frac{\tau}{\sqrt{q_t}} = \Bigl(3\sqrt{\frac{2}{\pi}}\,\zeta(3)\, t\Bigr)^{-1/3}\bigl(1 + O(t^{-2/3}\log t)\bigr).
+\end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Write $\phi_{\tilde{\tau}}(z) = \max(0,z) + \tilde{\tau}\log(1 + e^{-|z|/\tilde{\tau}})$. Using $\E[\max(0,z)^2] = \frac{1}{2}$, symmetry of $z \sim \mathcal{N}(0,1)$, and the substitution $z = \tilde{\tau} w$ ($w > 0$) yields~\eqref{eq:exact-integral}. Expanding $\log(1+e^{-w}) = \sum_{n=1}^\infty \frac{(-1)^{n-1}}{n}e^{-nw}$ gives $I_1 \coloneqq \int_0^\infty w\log(1+e^{-w})\,dw = \sum_{n=1}^\infty \frac{(-1)^{n-1}}{n^3} = \frac{3}{4}\zeta(3)$. To evaluate $I_2 \coloneqq \int_0^\infty [\log(1+e^{-w})]^2\,dw$, substitute $x = e^{-w} \in (0,1)$, so $I_2 = \int_0^1 \frac{[\log(1+x)]^2}{x}\,dx$ and $I_1 = -\int_0^1 \frac{\log x\log(1+x)}{x}\,dx$. For any $R > 1$, split $\int_0^R \frac{[\log(1+x)]^2}{x}\,dx = \int_0^1 + \int_1^R$ and set $x = 1/u$ on $(1,R)$: since $\log(1 + 1/u) = \log(1+u) - \log u$,
+\[
+\int_0^R \frac{[\log(1+x)]^2}{x}\,dx = 2I_2 + 2I_1 + \frac{1}{3}(\log R)^3 + o(1) \qquad (R \to \infty).
+\]
+On the other hand, substituting $v = \frac{1}{1+x} \in (\frac{1}{1+R}, 1)$ with $\frac{dx}{x} = -(\frac{1}{v} + \frac{1}{1-v})\,dv$ gives
+\[
+\begin{aligned}
+\int_0^R \frac{[\log(1+x)]^2}{x}\,dx &= \int_{\frac{1}{1+R}}^1 (\log v)^2\Bigl(\frac{1}{v} + \frac{1}{1-v}\Bigr)\,dv\\
+&= \frac{1}{3}\bigl(\log(1+R)\bigr)^3 + \int_0^1 \frac{(\log v)^2}{1-v}\,dv + o(1) = \frac{1}{3}(\log R)^3 + 2\zeta(3) + o(1),
+\end{aligned}
+\]
+using $(\log(1+R))^3 - (\log R)^3 = O((\log R)^2/R) = o(1)$ and $\int_0^1 \frac{(\log v)^2}{1-v}\,dv = \sum_{n=1}^\infty \frac{2}{n^3} = 2\zeta(3)$. Subtracting $\frac{1}{3}(\log R)^3$ and letting $R\to\infty$ proves $2(I_1+I_2) = 2\zeta(3)$, hence $I_1 + I_2 = \zeta(3)$ and $I_2 = \frac{1}{4}\zeta(3)$.
+
+For~(ii), applying $1 - \frac{1}{2}\tilde{\tau}^2 w^2 \le e^{-\frac{1}{2}\tilde{\tau}^2 w^2} \le 1$ inside~\eqref{eq:exact-integral} with $\tilde{\tau} = \tau/\sqrt{q_t}$ and multiplying by $2 q_t$ yields~\eqref{eq:two-sided-q}, while $0 < \log(1+e^{-w}) \le e^{-w}$ gives $\int_0^\infty w^2[\log(1+e^{-w})]^2\,dw \in (0, 1/4)$ and $\int_0^\infty w^3\log(1+e^{-w})\,dw = 6\sum_{n=1}^\infty \frac{(-1)^{n-1}}{n^5} = \frac{45}{8}\zeta(5)$. Finally, since $q_{t+1} > q_t$ and $q_t \to \infty$ (if $q_t \uparrow q_\infty < \infty$, the integrand in~\eqref{eq:exact-integral} would stay bounded away from $0$, forcing $q_{t+1}-q_t \ge c > 0$, a contradiction), setting $A \coloneqq 2\sqrt{2/\pi}\zeta(3)\tau^3$ and applying Taylor's theorem to $q^{3/2}$ with~\eqref{eq:two-sided-q} gives
+\[
+q_{t+1}^{3/2} - q_t^{3/2} = \frac{3}{2} q_t^{1/2}(q_{t+1}-q_t) + O\bigl(q_t^{-1/2}(q_{t+1}-q_t)^2\bigr) = \frac{3}{2}A + O(q_t^{-1}).
+\]
+We bootstrap this increment identity in two steps. First, since $q_t \to \infty$, we have $q_{t+1}^{3/2} - q_t^{3/2} = \frac{3}{2}A + o(1)$, so summing from $0$ to $t-1$ yields $q_t^{3/2} = \frac{3}{2} A t + o(t)$ and hence $q_t \asymp t^{2/3}$. Second, substituting $O(q_t^{-1}) = O(t^{-2/3})$ ($t \ge 1$) back into the increment identity and summing from $s = 0$ to $t-1$ (using $q_0 > 0$ and $\sum_{s=1}^{t-1} s^{-2/3} = O(t^{1/3})$) gives $q_t^{3/2} = \frac{3}{2} A t + O(t^{1/3})$, yielding~\eqref{eq:t23-law}; in fact the relative error is $O(t^{-2/3})$.
+\end{proof}
+
+\section{Reproducible Numerical Verification}\label{sec:numerics}
+
+The Python script \texttt{verify\_rg\_shapley\_bellman.py} (seed \texttt{20261119}; not part of this deposit, available from the author on request) runs eight deterministic groups of checks of the results in Sections~\ref{sec:z2-mf}--\ref{sec:depth-rg}; rerunning it reproduces \texttt{verification\_results.json} exactly, and Tables~\ref{tab:scaling}--\ref{tab:width-dichotomy} are taken from that file. The script does not test the log-partition form~\eqref{eq:softplus-replica}, the large-$t$ limits in Theorem~\ref{thm:homog-rg}(i), or the counterexample in Theorem~\ref{thm:concurrent-closure}(ii); these are proved in the text. Table~\ref{tab:width-dichotomy} summarizes the finite-$N$ comparison between $1/N$ mean-field scaling and $1/\sqrt{N}$ centered diffusive scaling across $L=4$ stages ($3$ transitions, input box radius $\epsilon = 0.05$, $\tau=0$). Table~\ref{tab:scaling} also records the convergence of coarse-grained zero-temperature ReLU blocks with $\mathrm{Logistic}(0,\tau)$ disorder ($\tau=0.8$) to the exact Softplus game and the $O(1/M)$ convergence of the monotone block-lumping envelope~\eqref{eq:block-envelope}.
+
+% VERIFIED_TABLES_FROM_JSON
+\begin{table}[ht]
+\centering
+\caption{Exact algebraic, decimation, coarse-graining, and critical-exponent checks from \texttt{verify\_rg\_shapley\_bellman.py} (seed \texttt{20261119}).}
+\label{tab:scaling}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.19\textwidth}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}@{}}
+\toprule
+\textbf{Check} & \textbf{Regime / Parameter} & \textbf{Measured Quantity} & \textbf{Verified Value} \\
+\midrule
+1.\ $\mathbb{Z}_2$ $(m,s)$ decomposition & \cite[\S4.3]{GV2025}, general $(x,x')$, $\tau\in[0,4]$ & $\max|V - V_{(m,s)}|$ / Jacobian FD err & $1.71\times 10^{-13}$ / $4.50\times 10^{-11}$ \\
+3.\ ReLU $2$-step decimation & $100$ random nets + $\gamma=0$ row & $\max|\cT^1_0\cT^2_0 - \cT_{\mathrm{conc}}|$ & $2.84\times 10^{-14}$ \\
+4.\ Softplus $2$-step variational & $\tau\in\{0.3,1.0,2.5\}$, $120$ runs & $\max|\cT^1_\tau\cT^2_\tau - V_{\mathrm{var}}|$ & $4.26\times 10^{-14}$ \\
+5.\ Rank-$R$ projection & $N=600$, $R=2$, $\tau\in\{0,0.6\}$ & $\max|V^{1,(N)}_+ - y^1_{\mathrm{macro}}|$ & $2.22\times 10^{-16}$ \\
+6.\ Emergent Softplus ($\tau=0.8$) & $\mathrm{Logistic}(0,\tau)$ quadrature & $\sup_u|\E[\ReLU(u+\xi)]-\phi_\tau(u)|$ & $1.78\times 10^{-15}$ \\
+ & $N_{\mathrm{sub}}=64 \to 4096$ ($2$ blocks, $\tau=0$) & Mean sup err to Softplus ($\tau=0.8$) & $0.260 \to 0.0283$ ($\propto N_{\mathrm{sub}}^{-1/2}$) \\
+ & Gaussian $\mathcal{N}(0,\sigma^2)$ minimax & $c_* = \inf_\kappa \sup_z |\psi_1(z)-\phi_\kappa(z)|$ & $c_* \in [0.0086768, 0.0086778]$ \\
+ & (interval arithmetic) & every minimiser $\kappa_*$ & $\kappa_* \in (0.563032, 0.563039)$ \\
+7.\ Monotone block lumping & $N=1024$, $M=8 \to 128$ ($\tau=0.2$) & Violations / Envelope gap & $0$ / $0.576 \to 0.0338$ ($\propto M^{-1}$) \\
+8.\ Critical Gaussian $\zeta(3)$ flow & $\sigma_w=\sqrt{2}$, $\tau=0.1$, $t=2000$ & $|C_3-\zeta(3)|$ / Ratio $q_{2000}/q_{\mathrm{asymp}}$ & $2.22\times 10^{-16}$ / $0.9868$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Width-scaling dichotomy ($L=4$ stages, $3$ transitions, input box radius $\epsilon=0.05$, $\tau=0$): $1/N$ mean-field scaling (Theorem~\ref{thm:mf-limit}) vs.\ $\sqrt{2/N}$ centered diffusive scaling (Theorem~\ref{thm:z2-anomaly}).}
+\label{tab:width-dichotomy}
+\footnotesize
+\begin{tabular}{@{}rcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Mean-Field Scaling ($W \sim N^{-1}$)}} & \multicolumn{3}{c}{\textbf{Centered Diffusive Scaling ($W \sim \sqrt{2/N}\,Z$)}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+$N$ & Mean $\gamma^1_i$ & Sup err to MF & Box width $\overline{V}-\underline{V}$ & Mean $\gamma^1_i$ & Output RMS & Box width $\overline{V}-\underline{V}$ \\
+\midrule
+$32$   & $0.7836$ & $0.0440$ & $0.00860$ & $6.363$  & $0.820$ & $3.089$ \\
+$128$  & $0.7884$ & $0.0264$ & $0.00955$ & $12.726$ & $0.901$ & $26.308$ \\
+$512$  & $0.7880$ & $0.0117$ & $0.00953$ & $25.561$ & $0.959$ & $209.12$ \\
+$2048$ & $0.7880$ & $0.0053$ & $0.00980$ & $51.069$ & $1.008$ & $1671.88$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Open Problems and Further Directions}\label{sec:open}
+
+Three concrete problems emerge from this analysis:
+\begin{enumerate}
+\item \textbf{Relational Shapley domains beyond the $\mathbb{Z}_2$ box anomaly:} As noted in~\cite[Remark~7]{GV2025} and quantified by Theorem~\ref{thm:z2-anomaly}, box lifts diverge as $N^{(L-1)/2}$ in $1/\sqrt{N}$ networks because $s^l$ forgets correlations between $(l,j,+)$ and $(l,j,-)$. Formulating a zonotopal or quadratic-form lifted game that preserves sign cancellations across width $N$ would extend game-based robustness certificates to standard NTK/He initializations.
+\item \textbf{RG for the inverse-game training dynamics:} In~\cite{GV2025}, supervised training is framed as an inverse game problem. Under mean-field scaling~\cite{MMN2018}, gradient descent on $(W^l, b^l)$ induces a Wasserstein PDE for the neuron measures $\mu_l(t)$ coupled to backward Shapley--Bellman values and forward optimal-policy occupation measures (a two-player stopping-game mean-field game system).
+\item \textbf{Weight-tied recurrent games and Onsager memory:} Remark~\ref{rem:gaussian-synaptic} and Theorem~\ref{thm:zeta3-rg} rely on untied weights across stages $l$. For weight-tied layers ($W^1 = \dots = W^{L-1} = W$, probing infinite-horizon fixed points directly), inter-stage correlations generate an Approximate Message Passing (AMP) Onsager reaction term modifying the Markov transition structure.
+\end{enumerate}
+
+\subsection*{Acknowledgment}
+AI assistants (including Anthropic's Claude and Google's Gemini) were used for derivations, drafting, the verification code, and independent audits of the proofs. They are not authors; the author is responsible for the content.
+
+\begin{thebibliography}{99}
+
+\bibitem{AGGG2019}
+M.~Akian, S.~Gaubert, J.~Grand-Cl\'ement, and J.~Guillaud,
+\emph{The operator approach to entropy games},
+Theory of Computing Systems \textbf{63} (2019), 1089--1130.
+
+\bibitem{AGH2015}
+M.~Akian, S.~Gaubert, and A.~Hochart,
+\emph{Ergodicity conditions for zero-sum games},
+Discrete and Continuous Dynamical Systems \textbf{35} (2015), no.~9, 3901--3931.
+
+\bibitem{BK1976}
+T.~Bewley and E.~Kohlberg,
+\emph{The asymptotic theory of stochastic games},
+Mathematics of Operations Research \textbf{1} (1976), no.~3, 197--208.
+
+\bibitem{GV2025}
+S.~Gaubert and Y.~Vlassopoulos,
+\emph{ReLU and softplus neural nets as zero-sum turn-based games},
+arXiv preprint \href{https://arxiv.org/abs/2512.20582}{arXiv:2512.20582v1} [cs.LG], December 2025.
+
+\bibitem{MMN2018}
+S.~Mei, A.~Montanari, and P.-M.~Nguyen,
+\emph{A mean field view of the landscape of two-layer neural networks},
+Proceedings of the National Academy of Sciences \textbf{115} (2018), no.~33, E7665--E7671.
+
+\bibitem{Min2017}
+A.~Min\'e,
+\emph{Tutorial on static inference of numeric invariants by abstract interpretation},
+Foundations and Trends in Programming Languages \textbf{4} (2017), no.~3--4, 120--372.
+
+\bibitem{Poole2016}
+B.~Poole, S.~Lahiri, M.~Raghu, J.~Sohl-Dickstein, and S.~Ganguli,
+\emph{Exponential expressivity in deep neural networks through transient chaos},
+Advances in Neural Information Processing Systems \textbf{29} (2016), 3360--3368.
+
+\bibitem{RYH2022}
+D.~A.~Roberts, S.~Yaida, and B.~Hanin,
+\emph{The Principles of Deep Learning Theory: An Effective Theory Approach to Understanding Neural Networks},
+Cambridge University Press, 2022 (\href{https://arxiv.org/abs/2106.10165}{arXiv:2106.10165}).
+
+\bibitem{Shapley1953}
+L.~S.~Shapley,
+\emph{Stochastic games},
+Proceedings of the National Academy of Sciences \textbf{39} (1953), no.~10, 1095--1100.
+
+\end{thebibliography}
+
+\end{document}
