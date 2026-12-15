@@ -8,6 +8,20 @@ The paper studies a two-player stopping game whose backward recursion evaluates 
 
 The [paper](paper/main.pdf) develops this distinction for weights that scale with width as $1/N$ and $1/\sqrt{N}$. It also studies the effect of replacing several layers by a single game and the evolution of the resulting equations with depth.
 
+<!-- mathematical-illustration -->
+## If the inputs cancel, why does the uncertainty grow?
+
+A neuron subtracts two readings, adds $0.5$, then replaces negative values with zero. At the center of the input box both readings are $1$, so their difference vanishes. But if each can move independently by $r$, opposite corners push the difference all the way to $-2r$ and $2r$. That is why the signed weights determine the center before clipping, while their absolute values determine the radius.
+
+Gaubert and Vlassopoulos showed how to evaluate a network as a two-player stopping game. Petkov shows how one run of the game gives both interval endpoints. As layer width $N$ increases, scaling weights by $1/N$ keeps the bounds controlled in the paper’s fixed-depth model. With centered weights scaled by $1/\sqrt N$, interval radii can grow by a factor of order $\sqrt N$ per layer even as typical network values stay bounded in probability.
+
+![A square of possible input pairs expands, its opposite corners stretch the signed sum, and ReLU clips the lower endpoint at zero.](docs/intuition/motion.gif)
+
+The ranges are exact for this single neuron, while interval propagation through several layers can lose information about which values occur together.
+
+[Reproduce the animation](docs/intuition/make_motion.py)
+<!-- /mathematical-illustration -->
+
 ## Reproduce the numerical results
 
 The eight checks use the fixed random seed `20261119`. The reference run was reproduced with Python 3.14.3, NumPy 2.3.5, SciPy 1.18.0 and mpmath 1.3.0. In a Python environment, run
