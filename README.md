@@ -1,5 +1,7 @@
 # Renormalization Group and Mean-Field Scaling for the ReLU and Softplus Shapley–Bellman Equations
 
+[Lean proofs](lean/) · [Scope and assumptions](lean/SCOPE.md) · [Axiom checks for 96 declarations](lean/VERIFICATION.md) · [Replay instructions](lean/REPLAY.md)
+
 Samuil Petkov · [Hexagon 2612.00683v1](https://hexagonmath.org/abs/2612.00683v1) · 7 December 2026
 
 [Paper](paper/main.pdf) · [LaTeX](paper/main.tex) · [Verification script](verification/verify_rg_shapley_bellman.py) · [Reference results](verification/verification_results.json)
@@ -44,7 +46,7 @@ The script prints the result of each group and overwrites `verification/verifica
 | 7 | Upper and lower envelopes for monotone blocks |
 | 8 | Fixed points, a period-doubling threshold and critical scaling with depth |
 
-These are computational checks of selected statements. The proofs of the log-partition formula, the large-depth limits in Theorem 5.2(i), and the counterexample in Theorem 3.3(ii) appear in the paper. The project includes no Lean formalization.
+These are computational checks of selected statements. The proofs of the log-partition formula, the large-depth limits in Theorem 5.2(i), and the counterexample in Theorem 3.3(ii) appear in the paper.
 
 ## Source and attribution
 
