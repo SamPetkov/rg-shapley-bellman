@@ -1,8 +1,10 @@
 # Renormalization Group and Mean-Field Scaling for the ReLU and Softplus Shapley–Bellman Equations
 
+[Single-column PDF](reading-edition/main.pdf) · [LaTeX source](reading-edition/main.tex)
+
 [Lean proofs](lean/) · [Scope and assumptions](lean/SCOPE.md) · [Axiom checks for 96 declarations](lean/VERIFICATION.md) · [Replay instructions](lean/REPLAY.md)
 
-Samuil Petkov · [Hexagon 2612.00683v1](https://hexagonmath.org/abs/2612.00683v1) · 7 December 2026
+Samuil Petkov · [Hexagon 2612.00683v1](https://hexagonmath.org/2612.00683v1) · 7 December 2026
 
 [Paper](paper/main.pdf) · [LaTeX](paper/main.tex) · [Verification script](verification/verify_rg_shapley_bellman.py) · [Reference results](verification/verification_results.json)
 
